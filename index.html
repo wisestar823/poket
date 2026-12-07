@@ -18,12 +18,12 @@
     position: absolute; top: 0; left: 0; right: 0; z-index: 20;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
     padding: max(8px, env(safe-area-inset-top)) 10px 8px 10px;
-    background: linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.6) 80%, transparent 100%);
+    background: linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.62) 80%, transparent 100%);
     pointer-events: none;
   }
   .hud-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
   .badge {
-    background: rgba(30,41,59,0.9); border: 1px solid rgba(148,163,184,0.35);
+    background: rgba(30,41,59,0.92); border: 1px solid rgba(148,163,184,0.35);
     border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
     display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.35);
   }
@@ -88,12 +88,8 @@
   }
 
   /* Classic Intro Screen */
-  .intro-hero {
-    text-align: center; padding: 10px 6px;
-  }
-  .intro-emblems {
-    display: flex; justify-content: center; gap: 16px; margin: 12px 0 18px;
-  }
+  .intro-hero { text-align: center; padding: 10px 6px; }
+  .intro-emblems { display: flex; justify-content: center; gap: 16px; margin: 12px 0 18px; }
   .ball-orb {
     width: 64px; height: 64px; border-radius: 50%;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -188,8 +184,8 @@
   <div id="hud-top" class="hidden">
     <div class="hud-group">
       <span class="badge" id="hud-trainer">🧢 지우 Lv.1</span>
-      <span class="badge" id="hud-partner">🥚 파트너 미선택</span>
-      <span class="badge" id="hud-dex">📖 도감 0/18</span>
+      <span class="badge" id="hud-partner">⚡ 피카츄 Lv.1</span>
+      <span class="badge" id="hud-dex">📖 도감 1/18</span>
       <span class="badge" id="hud-balls">🔴 볼 x10</span>
       <span class="badge" id="hud-potions">🧪 상처약 x3</span>
     </div>
@@ -202,7 +198,7 @@
     </div>
   </div>
 
-  <div id="mission-banner" class="hidden">🎯 미션: [📚 학습특훈] 문제를 풀어 첫 파트너 포켓몬을 영입하세요!</div>
+  <div id="mission-banner" class="hidden">🎯 미션: 야생 포켓몬 2마리 포획하기 (0/2)</div>
 
   <!-- Bottom Controls -->
   <div id="controls-bottom" class="hidden">
@@ -221,8 +217,8 @@
       </div>
       <div class="title-logo">트리플 볼: 피카츄·파이리·이브이의 대모험</div>
       <div class="subtitle">
-        세 개의 신비한 몬스터볼과 함께 떠나는 1인 스토리 모험!<br>
-        수학·영단어 학습 특훈으로 레벨을 올리고 나만의 파트너를 영입하세요.
+        세 개의 신비한 몬스터볼과 함께 떠나는 1인 스토리 탐험!<br>
+        108px 정밀 카메라 포획과 수학·영단어 학습 특훈으로 성장하세요.
       </div>
       <div class="intro-emblems">
         <div class="ball-orb" style="background:radial-gradient(circle at 30% 30%, #facc15, #ca8a04);">⚡</div>
@@ -233,19 +229,19 @@
     </div>
   </div>
 
-  <!-- 2. Trainer Select & Save Load Screen -->
+  <!-- 2. Trainer Select & Save Load Screen (Initial Concept Restored: Starts with partner Pikachu) -->
   <div id="screen-trainer" class="overlay hidden">
     <div class="card">
       <div style="font-size:18px; font-weight:900; text-align:center; color:#facc15; margin-bottom:4px;">
         🧢 트레이너 선택
       </div>
       <div class="subtitle" style="margin-bottom:12px;">
-        모험을 떠날 주 캐릭터 트레이너를 선택하세요. (트레이너별 개별 저장 지원)
+        주 캐릭터 트레이너를 선택하고 모험을 시작하거나 저장 슬롯을 불러오세요.
       </div>
 
       <div class="grid-2" id="trainer-list"></div>
 
-      <button class="btn-primary" onclick="startNewWithTrainer()">▶ 이 트레이너로 새 모험 출발</button>
+      <button class="btn-primary" onclick="startNewWithTrainer()">▶ 이 트레이너로 새 모험 시작</button>
       <button class="btn-secondary" onclick="openLoadModal()">📂 저장 불러오기 (트레이너별 이어하기)</button>
       <button class="btn-secondary" style="background:transparent; border-color:#475569;" onclick="backToIntro()">◀ 인트로 화면으로</button>
     </div>
@@ -257,19 +253,6 @@
       <div style="font-size:17px; font-weight:900; margin-bottom:10px; color:#38bdf8;">📂 트레이너별 저장 슬롯 불러오기</div>
       <div id="load-slots-container"></div>
       <button class="btn-secondary" onclick="closeModal('modal-load')">닫기</button>
-    </div>
-  </div>
-
-  <!-- Partner Unlock / Selection Modal (Triggered by Quiz Level-Up) -->
-  <div id="modal-partner-pick" class="overlay hidden">
-    <div class="card">
-      <div style="font-size:18px; font-weight:900; text-align:center; color:#facc15; margin-bottom:6px;" id="pick-title">
-        🎉 레벨업 보상! 파트너 포켓몬 선택
-      </div>
-      <div class="subtitle" id="pick-desc">
-        학습 특훈 정답으로 레벨이 올랐습니다! 함께 모험할 파트너 포켓몬을 선택하세요!
-      </div>
-      <div class="grid-3" id="partner-pick-grid"></div>
     </div>
   </div>
 
@@ -328,7 +311,7 @@
         <span class="badge" id="study-combo-badge">🔥 0연속 정답</span>
       </div>
       <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">
-        수학 또는 영단어 문제를 맞히면 <b>트레이너 레벨이 +1 상승</b>하며, 새로운 파트너 포켓몬을 선택해 영입할 수 있습니다!
+        수학 또는 영단어 문제를 맞히면 <b>주 캐릭터 트레이너 & 주 파트너 레벨이 +1 상승</b>합니다!
       </div>
       <div class="grid-3" style="margin-bottom:12px;">
         <button class="btn-hud" onclick="setQuizMode('math')">🔢 수학 특훈</button>
@@ -366,7 +349,7 @@
         🌱 풀 → 💧 물, 🪨 바위에 2.2배 / 🔥 불꽃, 🕊️ 비행에 0.45배<br>
         🔮 에스퍼 → 🥊 격투, ☠️ 독에 2.2배 / 🔮 에스퍼에 0.45배
       </div>
-      <div style="font-size:12px; color:#93c5fd; margin-bottom:6px;">영입·포획한 포켓몬을 클릭하면 <b>👑 주 파트너</b>로 교체할 수 있습니다.</div>
+      <div style="font-size:12px; color:#93c5fd; margin-bottom:6px;">포획한 포켓몬을 클릭하면 <b>👑 주 파트너</b>로 교체할 수 있습니다.</div>
       <div class="grid-3" id="dex-grid"></div>
       <button class="btn-secondary" onclick="closeModal('modal-dex')">닫기</button>
     </div>
@@ -374,6 +357,315 @@
 </div>
 
 <script>
+
+// --- Custom Vector Character & Pokemon Sprite Renderer ---
+function drawTrainerSprite(ctx, x, y, trainerId, scale = 1, time = 0) {
+  const bob = Math.sin(time * 0.008) * 2 * scale;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(scale, scale);
+
+  const palette = {
+    ash:     { hair: '#111827', cap: '#ef4444', capBill: '#f8fafc', shirt: '#1d4ed8', vest: '#ef4444', pants: '#334155', accent: '#facc15' },
+    serena:  { hair: '#d97706', cap: '#ec4899', capBill: '#fbcfe8', shirt: '#f8fafc', vest: '#1e293b', pants: '#0f172a', accent: '#f472b6' },
+    irsiner: { hair: '#1e3a8a', cap: '#0ea5e9', capBill: '#bae6fd', shirt: '#e0f2fe', vest: '#0284c7', pants: '#1e293b', accent: '#38bdf8' },
+    apollo:  { hair: '#312e81', cap: '#7c3aed', capBill: '#ddd6fe', shirt: '#1e1b4b', vest: '#8b5cf6', pants: '#090d16', accent: '#c084fc' }
+  };
+  const p = palette[trainerId] || palette.ash;
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, 22, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs
+  ctx.fillStyle = p.pants;
+  ctx.fillRect(-9, 10, 7, 11);
+  ctx.fillRect(2, 10, 7, 11);
+
+  // Body & Jacket/Vest
+  ctx.fillStyle = p.shirt;
+  ctx.beginPath();
+  ctx.roundRect(-11, -3, 22, 15, 5);
+  ctx.fill();
+
+  ctx.fillStyle = p.vest;
+  ctx.fillRect(-11, -3, 6, 14);
+  ctx.fillRect(5, -3, 6, 14);
+
+  // Head
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.arc(0, -13, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hair sides
+  ctx.fillStyle = p.hair;
+  ctx.beginPath();
+  ctx.arc(-11, -12, 4, 0, Math.PI * 2);
+  ctx.arc(11, -12, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(-4.5, -12, 2, 0, Math.PI * 2);
+  ctx.arc(4.5, -12, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cap dome
+  ctx.fillStyle = p.cap;
+  ctx.beginPath();
+  ctx.arc(0, -17, 12.5, Math.PI, 0);
+  ctx.fill();
+
+  // Cap emblem & visor
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.arc(0, -21, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = p.capBill;
+  ctx.beginPath();
+  ctx.roundRect(-2, -18, 17, 4, 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawPokemonSprite(ctx, x, y, monId, scale = 1, time = 0) {
+  const hop = Math.abs(Math.sin(time * 0.006 + monId)) * -4 * scale;
+  const wag = Math.sin(time * 0.012 + monId) * 0.22;
+  ctx.save();
+  ctx.translate(x, y + hop);
+  ctx.scale(scale, scale);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, 19, 15, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  switch (monId) {
+    case 1: { // 피카츄 (노란 쥐 + 벼락 꼬리 + 빨간 볼)
+      ctx.save(); ctx.translate(10, 4); ctx.rotate(wag);
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(10, -8); ctx.lineTo(7, -2); ctx.lineTo(18, -14); ctx.lineTo(10, 6); ctx.closePath();
+      ctx.fill(); ctx.restore();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.ellipse(0, 5, 12, 13, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Ears
+      ctx.save(); ctx.translate(-7, -6); ctx.rotate(-0.35);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, -9, 3.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.ellipse(0, -16, 3.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.save(); ctx.translate(7, -6); ctx.rotate(0.35);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, -9, 3.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.ellipse(0, -16, 3.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Head & Cheeks
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(0, -3, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(-8, 0, 3.2, 0, Math.PI * 2); ctx.arc(8, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-5, -4, 2.2, 0, Math.PI * 2); ctx.arc(5, -4, 2.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 2: case 16: { // 파이리 / 리자몽 (주황 도마뱀 + 꼬리 불꽃)
+      const isCharizard = monId === 16;
+      const bodyCol = isCharizard ? '#ea580c' : '#f97316';
+      const bellyCol = '#fef08a';
+      if (isCharizard) {
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-26, -18); ctx.lineTo(-16, 4); ctx.closePath();
+        ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(26, -18); ctx.lineTo(16, 4); ctx.closePath();
+        ctx.fill();
+      }
+      // Tail & Flame
+      ctx.save(); ctx.translate(11, 8); ctx.rotate(wag);
+      ctx.strokeStyle = bodyCol; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -2, 13, -10); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(13, -13, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(13, -12, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath(); ctx.ellipse(0, 5, 11, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = bellyCol;
+      ctx.beginPath(); ctx.ellipse(-2, 6, 7, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath(); ctx.arc(0, -7, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-4, -8, 2.2, 0, Math.PI * 2); ctx.arc(5, -8, 2.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 3: { // 이브이 (갈색 여우 + 크림색 목털)
+      ctx.save(); ctx.translate(10, 7); ctx.rotate(wag);
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.ellipse(6, -3, 9, 6, -0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath(); ctx.arc(11, -6, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath(); ctx.ellipse(0, 6, 11, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.ellipse(0, 1, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath(); ctx.arc(0, -6, 10.5, 0, Math.PI * 2); ctx.fill();
+
+      // Long ears
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath(); ctx.ellipse(-8, -17, 4, 11, -0.3, 0, Math.PI * 2); ctx.ellipse(8, -17, 4, 11, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-4, -6, 2.2, 0, Math.PI * 2); ctx.arc(4, -6, 2.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 4: case 10: { // 꼬부기 / 고라파덕 (하늘색/노란색 물 포켓몬)
+      const isPsyduck = monId === 10;
+      const col = isPsyduck ? '#facc15' : '#38bdf8';
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, 5, 12, 11, 0, 0, Math.PI * 2); ctx.fill();
+      if (!isPsyduck) {
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath(); ctx.arc(4, 5, 9, -Math.PI/2, Math.PI/2); ctx.fill();
+      }
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(0, -7, 11, 0, Math.PI * 2); ctx.fill();
+      if (isPsyduck) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.ellipse(0, -4, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-4, -8, 2.2, 0, Math.PI * 2); ctx.arc(4, -8, 2.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 5: case 11: { // 이상해씨 / 모다피 (청록/초록 풀 포켓몬)
+      const col = monId === 5 ? '#2dd4bf' : '#4ade80';
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, 4, 13, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath(); ctx.ellipse(0, -7, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(-4, -3, 2, 0, Math.PI * 2); ctx.arc(4, -3, 2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 15: { // 보스 갸라도스 (푸른 용 + 지느러미)
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath(); ctx.ellipse(0, 4, 16, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath(); ctx.ellipse(-3, 6, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath(); ctx.arc(0, -10, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(-6, -21); ctx.lineTo(0, -29); ctx.lineTo(6, -21); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(-5, -11, 2.5, 0, Math.PI * 2); ctx.arc(5, -11, 2.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 17: case 18: { // 보스 후딘 / 뮤츠 (보라·연보라 에스퍼)
+      const col = monId === 18 ? '#c084fc' : '#eab308';
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, 5, 13, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath(); ctx.arc(0, -10, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(-4, -10, 2.2, 0, Math.PI * 2); ctx.arc(4, -10, 2.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    default: { // 기타 야생 포켓몬 (구구, 캐터피, 꼬마돌, 식스테일, 알통몬, 아보, 쥬쥬)
+      const colors = { 6: '#a8a29e', 7: '#84cc16', 8: '#78716c', 9: '#fb923c', 12: '#d97706', 13: '#a855f7', 14: '#e2e8f0' };
+      const col = colors[monId] || '#38bdf8';
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(0, 2, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-4, 0, 2.2, 0, Math.PI * 2); ctx.arc(4, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawWorldMap(ctx, width, height, chapter) {
+  // Base grass
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle tile grid
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  for (let x = 0; x < width; x += 64) {
+    for (let y = 0; y < height; y += 64) {
+      if (((x + y) / 64) % 2 === 0) ctx.fillRect(x, y, 64, 64);
+    }
+  }
+
+  // Winding dirt trail
+  ctx.strokeStyle = '#d6b485';
+  ctx.lineWidth = 44;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.55);
+  ctx.bezierCurveTo(width * 0.3, height * 0.25, width * 0.65, height * 0.8, width, height * 0.45);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#b69162';
+  ctx.lineWidth = 34;
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.55);
+  ctx.bezierCurveTo(width * 0.3, height * 0.25, width * 0.65, height * 0.8, width, height * 0.45);
+  ctx.stroke();
+
+  // Chapter-themed landmark pond / lava / arena
+  if (chapter === 2) {
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath(); ctx.ellipse(width * 0.72, height * 0.45, 110, 75, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 4; ctx.stroke();
+  } else if (chapter === 3) {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.ellipse(width * 0.72, height * 0.45, 115, 75, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.stroke();
+  } else {
+    ctx.fillStyle = '#0ea5e9';
+    ctx.beginPath(); ctx.ellipse(width * 0.22, height * 0.28, 72, 46, -0.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Decorative trees & flower clusters
+  const treeSpots = [
+    [0.12, 0.75], [0.28, 0.82], [0.48, 0.22], [0.85, 0.22], [0.88, 0.78], [0.56, 0.84]
+  ];
+  for (const [rx, ry] of treeSpots) {
+    const tx = width * rx;
+    const ty = height * ry;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(tx, ty + 18, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(tx - 4, ty + 4, 8, 14);
+
+    ctx.fillStyle = '#166534';
+    ctx.beginPath(); ctx.arc(tx, ty - 6, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath(); ctx.arc(tx - 4, ty - 10, 13, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function renderSpriteToDataUrl(drawFn, size = 72) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const cctx = c.getContext('2d');
+  drawFn(cctx, size / 2, size * 0.62, 1.35, 0);
+  return c.toDataURL();
+}
+
 // --- Data Definitions ---
 const TRAINERS = [
   { id: 'ash', name: '지우', title: '레드 캡 · 균형형 탐험가', color: '#ef4444', icon: '🧢', bonus: '포획률 +10%' },
@@ -428,11 +720,11 @@ function getTypeMultiplier(atkType, defType) {
 
 const STORY_CHAPTERS = [
   {
-    step: 1, title: '제1장: 태초의 숲과 첫 파트너 영입',
-    goalText: '학습 특훈 레벨업으로 파트너 영입 후 포켓몬 2마리 모으기', targetCount: 2,
+    step: 1, title: '제1장: 태초의 숲과 카메라 포획',
+    goalText: '야생 포켓몬 2마리 포획하기', targetCount: 2,
     introDlg: [
-      { speaker: '세레나', text: '모험을 막 시작했구나! 아직 파트너 포켓몬이 없으니 먼저 상단 [📚 학습특훈] 버튼을 눌러 문제를 풀어봐!' },
-      { speaker: '세레나', text: '문제를 맞혀 레벨업을 하면 피카츄·파이리·이브이 중 원하는 파트너를 선택해 영입할 수 있어!' }
+      { speaker: '세레나', text: '모험을 시작했구나! [📷 카메라]를 켜고 108px 프레임 안에 야생 포켓몬을 맞춘 뒤 [🔴 셔터]를 눌러 포획해 봐!' },
+      { speaker: '세레나', text: '상단 [📚 학습특훈]에서 수학이나 영단어 문제를 맞히면 트레이너와 파트너 레벨이 쑥쑥 올라갈 거야!' }
     ]
   },
   {
@@ -440,7 +732,7 @@ const STORY_CHAPTERS = [
     goalText: '보스 [갸라도스]와 배틀하여 승리하기', targetBossId: 15,
     introDlg: [
       { speaker: '호수 지킴이', text: '큰일이야! 푸른 호수의 갸라도스가 로켓단의 방해 전파 때문에 화가 났어!' },
-      { speaker: '이르시너', text: '갸라도스는 [물] 속성이야. 학습 특훈으로 [전기]나 [풀] 파트너를 영입해 공략하면 2.2배 대미지를 줄 수 있어!' }
+      { speaker: '이르시너', text: '갸라도스는 [물] 속성이야. [전기]나 [풀] 속성 기술로 공략하면 2.2배 대미지를 줄 수 있어!' }
     ]
   },
   {
@@ -448,7 +740,7 @@ const STORY_CHAPTERS = [
     goalText: '보스 [리자몽]과 배틀하여 승리하기', targetBossId: 16,
     introDlg: [
       { speaker: '화산 탐험가', text: '뜨거운 화산 지대에서 강력한 불꽃 포켓몬 리자몽이 길을 막고 있어!' },
-      { speaker: '세레나', text: '[물] 또는 [바위] 속성 파트너를 도감에서 주 파트너로 선택해 맞서 싸우자!' }
+      { speaker: '세레나', text: '[물] 또는 [바위] 속성 파트너를 도감에서 주 파트너로 교체해 맞서 싸우자!' }
     ]
   },
   {
@@ -456,7 +748,7 @@ const STORY_CHAPTERS = [
     goalText: '간부 아폴로의 [후딘] 물리치기', targetBossId: 17,
     introDlg: [
       { speaker: '로켓단 간부 아폴로', text: '크크크! 여기까지 오다니 대단하군. 하지만 내 에스퍼 파트너 후딘을 뚫을 순 없다!' },
-      { speaker: '이르시너', text: '후딘은 공격력이 높지만 체력이 약해. 학습 특훈으로 레벨을 충분히 올리고 집중 공격하자!' }
+      { speaker: '이르시너', text: '후딘은 공격력이 높지만 체력이 약해. 레벨을 충분히 올리고 집중 공격하자!' }
     ]
   },
   {
@@ -526,15 +818,15 @@ function toggleMute() {
   document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
 }
 
-// --- Game State ---
+// --- Game State (Initial Concept: Partner Pikachu ready from start) ---
 let selectedTrainerId = 'ash';
 
 const state = {
   started: false,
   trainerId: 'ash',
   level: 1,
-  partnerId: null,     // 시작 시 파트너 없음 (학습 특훈 레벨업으로 선택)
-  caughtIds: [],       // 시작 시 보유 포켓몬 0마리
+  partnerId: 1,
+  caughtIds: [1],
   balls: 10,
   potions: 3,
   chapter: 1,
@@ -566,14 +858,17 @@ function backToIntro() {
 
 function renderTrainerList() {
   const tList = document.getElementById('trainer-list');
-  tList.innerHTML = TRAINERS.map(t => `
+  tList.innerHTML = TRAINERS.map(t => {
+    const imgUrl = renderSpriteToDataUrl((c, x, y, sc, tm) => drawTrainerSprite(c, x, y, t.id, sc, tm), 76);
+    return `
     <div class="select-card ${t.id === selectedTrainerId ? 'active' : ''}" onclick="selectTrainer('${t.id}')">
-      <div style="font-size:28px; margin-bottom:4px;">${t.icon}</div>
+      <img src="${imgUrl}" alt="${t.name}" style="width:64px; height:64px; object-fit:contain; margin:0 auto 4px; display:block;" />
       <div style="font-weight:900; font-size:15px;">${t.name}</div>
       <div style="font-size:11px; color:#94a3b8; margin-top:2px;">${t.title}</div>
       <div style="font-size:11px; color:#facc15; margin-top:4px; font-weight:700;">${t.bonus}</div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function selectTrainer(id) {
@@ -588,8 +883,8 @@ function startNewWithTrainer() {
   state.started = true;
   state.trainerId = selectedTrainerId;
   state.level = 1;
-  state.partnerId = null;
-  state.caughtIds = [];
+  state.partnerId = 1;
+  state.caughtIds = [1];
   state.balls = 10;
   state.potions = 3;
   state.chapter = 1;
@@ -613,7 +908,7 @@ function enterGameWorld() {
 
 // --- Save / Load per Trainer ---
 function getSaveKey(trainerId) {
-  return `triple_ball_save_v2_${trainerId}`;
+  return `triple_ball_save_v3_${trainerId}`;
 }
 
 function saveCurrentSlot(showMsg = true) {
@@ -649,13 +944,12 @@ function openLoadModal() {
       `;
     }
     const d = JSON.parse(raw);
-    const partner = d.partnerId ? POKEDEX.find(p => p.id === d.partnerId) : null;
-    const partnerLabel = partner ? `${partner.icon} ${partner.name}` : '미선택';
+    const partner = POKEDEX.find(p => p.id === (d.partnerId || 1)) || POKEDEX[0];
     return `
       <div style="background:#0f172a; border:1px solid #38bdf8; border-radius:12px; padding:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div style="font-weight:800; font-size:14px;">${t.icon} ${t.name} (Lv.${d.level} · 제${d.chapter}장)</div>
-          <div style="font-size:11px; color:#cbd5e1;">파트너: ${partnerLabel} · 도감 ${d.caughtIds.length}/18</div>
+          <div style="font-size:11px; color:#cbd5e1;">파트너: ${partner.icon} ${partner.name} · 도감 ${d.caughtIds.length}/18</div>
           <div style="font-size:10px; color:#94a3b8;">저장: ${d.savedAt}</div>
         </div>
         <button class="btn-hud btn-save" onclick="loadTrainerSlot('${t.id}')">이어하기</button>
@@ -675,8 +969,8 @@ function loadTrainerSlot(trainerId) {
     started: true,
     trainerId: d.trainerId,
     level: d.level,
-    partnerId: d.partnerId || null,
-    caughtIds: d.caughtIds || [],
+    partnerId: d.partnerId || 1,
+    caughtIds: d.caughtIds && d.caughtIds.length ? d.caughtIds : [1],
     balls: d.balls,
     potions: d.potions,
     chapter: d.chapter,
@@ -692,9 +986,9 @@ function loadTrainerSlot(trainerId) {
 // --- HUD & Mission ---
 function updateHud() {
   const t = TRAINERS.find(x => x.id === state.trainerId);
-  const p = state.partnerId ? POKEDEX.find(x => x.id === state.partnerId) : null;
+  const p = POKEDEX.find(x => x.id === state.partnerId) || POKEDEX[0];
   document.getElementById('hud-trainer').textContent = `${t.icon} ${t.name} Lv.${state.level}`;
-  document.getElementById('hud-partner').textContent = p ? `👑 ${p.name} Lv.${state.level}` : '🥚 파트너 미선택';
+  document.getElementById('hud-partner').textContent = `👑 ${p.name} Lv.${state.level}`;
   document.getElementById('hud-dex').textContent = `📖 도감 ${state.caughtIds.length}/18`;
   document.getElementById('hud-balls').textContent = `🔴 볼 x${state.balls}`;
   document.getElementById('hud-potions').textContent = `🧪 상처약 x${state.potions}`;
@@ -703,10 +997,6 @@ function updateHud() {
 
 function updateMissionBanner() {
   const banner = document.getElementById('mission-banner');
-  if (!state.partnerId) {
-    banner.textContent = '🎯 긴급 미션: [📚 학습특훈] 문제를 풀어 첫 파트너 포켓몬을 선택하세요!';
-    return;
-  }
   const ch = STORY_CHAPTERS.find(c => c.step === state.chapter);
   if (!ch) {
     banner.textContent = '🏆 모든 스토리 챕터 클리어! 자유 탐험 & 도감 완성 모드';
@@ -768,51 +1058,6 @@ function advanceDialogue() {
   showNextDialogue();
 }
 
-// --- Partner Selection on Quiz Level-Up ---
-function triggerPartnerSelectionOnLevelUp() {
-  const unowned = POKEDEX.filter(m => !m.boss && !state.caughtIds.includes(m.id));
-  const pool = unowned.length > 0 ? unowned : POKEDEX.filter(m => !m.boss);
-
-  // 첫 파트너 선택 시 피카츄·파이리·이브이 3마리를 우선 제시, 이후 레벨업에는 미보유 포켓몬 3종 랜덤 제시
-  let choices = [];
-  if (state.caughtIds.length === 0) {
-    choices = [1, 2, 3].map(id => POKEDEX.find(m => m.id === id));
-    document.getElementById('pick-title').textContent = `🎉 첫 레벨업(Lv.${state.level})! 시작 파트너 선택`;
-    document.getElementById('pick-desc').textContent = '피카츄 · 파이리 · 이브이 중 첫 파트너 포켓몬을 선택하세요!';
-  } else {
-    choices = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
-    document.getElementById('pick-title').textContent = `🎉 Lv.${state.level} 달성! 새 파트너 포켓몬 선택`;
-    document.getElementById('pick-desc').textContent = '학습 특훈 보상으로 아래 포켓몬 중 1마리를 선택해 동료로 영입할 수 있습니다!';
-  }
-
-  const grid = document.getElementById('partner-pick-grid');
-  grid.innerHTML = choices.map(p => `
-    <div class="select-card" onclick="confirmPickedPartner(${p.id})">
-      <div style="font-size:32px; margin-bottom:4px;">${p.icon}</div>
-      <div style="font-weight:900; font-size:14px;">${p.name}</div>
-      <div style="font-size:11px; color:#38bdf8; margin-top:2px;">속성: ${p.type}</div>
-      <div style="font-size:10px; color:#facc15; margin-top:4px;">클릭하여 영입</div>
-    </div>
-  `).join('');
-
-  document.getElementById('modal-study').classList.add('hidden');
-  document.getElementById('modal-partner-pick').classList.remove('hidden');
-}
-
-function confirmPickedPartner(monId) {
-  playTone(880, 0.2);
-  if (!state.caughtIds.includes(monId)) {
-    state.caughtIds.push(monId);
-  }
-  state.partnerId = monId;
-  closeModal('modal-partner-pick');
-  updateHud();
-  checkChapterProgress();
-  saveCurrentSlot(false);
-  const p = POKEDEX.find(m => m.id === monId);
-  showToast(`🎊 [${p.name}](${p.type})를 선택하여 주 파트너로 영입했습니다!`);
-}
-
 // --- World & Monsters ---
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -871,20 +1116,12 @@ function triggerShutter() {
     return;
   }
   if (target.isBoss) {
-    if (!state.partnerId) {
-      showToast('⚠️ 먼저 [📚 학습특훈] 문제를 풀어 파트너 포켓몬을 선택하세요!');
-      return;
-    }
     startBattle(target);
     return;
   }
   if (state.cameraMode) {
     attemptCapture(target, 0.72);
   } else {
-    if (!state.partnerId) {
-      showToast('⚠️ 배틀할 파트너가 없습니다! [📚 학습특훈]으로 파트너를 먼저 영입하세요!');
-      return;
-    }
     startBattle(target);
   }
 }
@@ -901,7 +1138,6 @@ function attemptCapture(target, baseRate) {
     if (!state.caughtIds.includes(target.mon.id)) {
       state.caughtIds.push(target.mon.id);
     }
-    if (!state.partnerId) state.partnerId = target.mon.id;
     state.wildMons = state.wildMons.filter(w => w.uid !== target.uid);
     if (state.wildMons.filter(w => !w.isBoss).length < 4) spawnWildMonsters();
     showToast(`🎉 찰칵! 야생 [${target.mon.name}] 포획 성공!`);
@@ -917,11 +1153,7 @@ function attemptCapture(target, baseRate) {
 
 // --- Battle System (Type Balance 2.2x / 0.45x) ---
 function startBattle(target) {
-  if (!state.partnerId) {
-    showToast('⚠️ 먼저 [📚 학습특훈] 문제를 풀어 파트너 포켓몬을 영입하세요!');
-    return;
-  }
-  const myBase = POKEDEX.find(m => m.id === state.partnerId);
+  const myBase = POKEDEX.find(m => m.id === state.partnerId) || POKEDEX[0];
   const myMaxHp = myBase.hp + state.level * 12;
   const enMaxHp = target.mon.hp + target.lv * 12;
 
@@ -947,13 +1179,13 @@ function startBattle(target) {
 function renderBattleUi() {
   const b = state.battle;
   if (!b) return;
-  document.getElementById('my-mon-icon').textContent = b.myMon.icon;
+  document.getElementById('my-mon-icon').innerHTML = `<img src="${renderSpriteToDataUrl((c, x, y, sc, tm) => drawPokemonSprite(c, x, y, b.myMon.id, sc, tm), 72)}" style="width:60px;height:60px;margin:0 auto;display:block;" />`;
   document.getElementById('my-mon-name').textContent = `${b.myMon.name} Lv.${b.myLv}`;
   document.getElementById('my-mon-type').textContent = `속성: ${b.myMon.type}`;
   document.getElementById('my-hp-fill').style.width = `${Math.max(0, (b.myHp / b.myMaxHp) * 100)}%`;
   document.getElementById('my-hp-text').textContent = `${Math.max(0, b.myHp)} / ${b.myMaxHp}`;
 
-  document.getElementById('enemy-mon-icon').textContent = b.enMon.icon;
+  document.getElementById('enemy-mon-icon').innerHTML = `<img src="${renderSpriteToDataUrl((c, x, y, sc, tm) => drawPokemonSprite(c, x, y, b.enMon.id, sc, tm), 72)}" style="width:60px;height:60px;margin:0 auto;display:block;" />`;
   document.getElementById('enemy-mon-name').textContent = `${b.enMon.name} Lv.${b.enLv}`;
   document.getElementById('enemy-mon-type').textContent = `속성: ${b.enMon.type}`;
   document.getElementById('enemy-hp-fill').style.width = `${Math.max(0, (b.enHp / b.enMaxHp) * 100)}%`;
@@ -1158,17 +1390,17 @@ function submitQuizAnswer(choice) {
     state.level++;
     state.quizCombo++;
     playTone(880, 0.16);
+    let bonusMsg = '';
     if (state.quizCombo % 3 === 0) {
       state.potions++;
+      bonusMsg = ' + 🔥 3연속 콤보 보너스 상처약 +1!';
     }
     fb.style.color = '#4ade80';
-    fb.textContent = `⭕ 정답! Lv.${state.level} 레벨업! 파트너 선택 창으로 이동합니다...`;
+    fb.textContent = `⭕ 정답! 주 캐릭터 & 파트너가 Lv.${state.level}로 레벨업했습니다!${bonusMsg}`;
     document.getElementById('study-combo-badge').textContent = `🔥 ${state.quizCombo}연속 정답`;
     updateHud();
     saveCurrentSlot(false);
-    setTimeout(() => {
-      triggerPartnerSelectionOnLevelUp();
-    }, 650);
+    setTimeout(generateQuiz, 900);
   } else {
     state.quizCombo = 0;
     playTone(260, 0.16);
@@ -1204,10 +1436,13 @@ function openDexModal() {
   grid.innerHTML = POKEDEX.map(p => {
     const caught = state.caughtIds.includes(p.id);
     const isPartner = state.partnerId === p.id;
+    const spriteHtml = caught
+      ? `<img src="${renderSpriteToDataUrl((c, x, y, sc, tm) => drawPokemonSprite(c, x, y, p.id, sc, tm), 64)}" alt="${p.name}" style="width:52px; height:52px; object-fit:contain; margin:0 auto; display:block;" />`
+      : `<div style="height:52px; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:900; color:#64748b;">?</div>`;
     return `
-      <div class="select-card ${isPartner ? 'active' : ''}" style="opacity:${caught ? 1 : 0.4};"
+      <div class="select-card ${isPartner ? 'active' : ''}" style="opacity:${caught ? 1 : 0.45};"
            onclick="${caught ? `setMainPartner(${p.id})` : ''}">
-        <div style="font-size:22px;">${caught ? p.icon : '❓'}</div>
+        ${spriteHtml}
         <div style="font-size:12px; font-weight:800;">${caught ? p.name : '미발견'}</div>
         <div style="font-size:10px; color:#38bdf8;">${caught ? p.type : '???'} ${isPartner ? '👑' : ''}</div>
       </div>
@@ -1289,7 +1524,7 @@ function pollGamepad() {
 // --- Main Loop ---
 function update() {
   if (!state.started) return;
-  const modalOpen = ['modal-battle', 'modal-study', 'modal-mission', 'modal-dex', 'modal-load', 'modal-partner-pick']
+  const modalOpen = ['modal-battle', 'modal-study', 'modal-mission', 'modal-dex', 'modal-load']
     .some(id => !document.getElementById(id).classList.contains('hidden'));
   if (modalOpen) return;
 
@@ -1319,16 +1554,8 @@ function update() {
 }
 
 function draw() {
-  // Grass & Path Background
-  ctx.fillStyle = '#14532d';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = '#166534';
-  for (let x = 0; x < canvas.width; x += 64) {
-    for (let y = 0; y < canvas.height; y += 64) {
-      if (((x + y) / 64) % 2 === 0) ctx.fillRect(x, y, 64, 64);
-    }
-  }
+  const now = performance.now();
+  drawWorldMap(ctx, canvas.width, canvas.height, state.chapter);
 
   if (!state.started) return;
 
@@ -1336,22 +1563,28 @@ function draw() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const w of state.wildMons) {
-    ctx.beginPath();
-    ctx.arc(w.x, w.y, w.isBoss ? 30 : 22, 0, Math.PI * 2);
-    ctx.fillStyle = w.isBoss ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.18)';
-    ctx.fill();
+    if (w.isBoss) {
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 34, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(239,68,68,0.26)';
+      ctx.fill();
+    }
 
-    ctx.font = w.isBoss ? '34px sans-serif' : '26px sans-serif';
-    ctx.fillText(w.mon.icon, w.x, w.y);
+    drawPokemonSprite(ctx, w.x, w.y, w.mon.id, w.isBoss ? 1.45 : 1.05, now);
 
     ctx.font = 'bold 11px sans-serif';
     ctx.fillStyle = w.isBoss ? '#fca5a5' : '#f8fafc';
-    ctx.fillText(`${w.isBoss ? '👑 ' : ''}${w.mon.name} Lv.${w.lv} [${w.mon.type}]`, w.x, w.y + (w.isBoss ? 36 : 28));
+    ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+    ctx.lineWidth = 3;
+    const label = `${w.isBoss ? '👑 ' : ''}${w.mon.name} Lv.${w.lv} [${w.mon.type}]`;
+    const ly = w.y + (w.isBoss ? 34 : 26);
+    ctx.strokeText(label, w.x, ly);
+    ctx.fillText(label, w.x, ly);
   }
 
-  // Player & Following Partner (if picked)
+  // Player & Following Partner
   const t = TRAINERS.find(x => x.id === state.trainerId);
-  const partner = state.partnerId ? POKEDEX.find(x => x.id === state.partnerId) : null;
+  const partner = POKEDEX.find(x => x.id === state.partnerId) || POKEDEX[0];
 
   // 108px Camera Aim Frame
   if (state.cameraMode) {
@@ -1362,21 +1595,16 @@ function draw() {
     ctx.setLineDash([]);
   }
 
-  ctx.beginPath();
-  ctx.arc(state.player.x, state.player.y, 22, 0, Math.PI * 2);
-  ctx.fillStyle = t.color;
-  ctx.fill();
-  ctx.font = '26px sans-serif';
-  ctx.fillText(t.icon, state.player.x, state.player.y);
+  drawPokemonSprite(ctx, state.player.x - 34, state.player.y + 12, partner.id, 0.92, now);
+  drawTrainerSprite(ctx, state.player.x, state.player.y, t.id, 1.08, now);
 
   ctx.font = 'bold 12px sans-serif';
   ctx.fillStyle = '#fde047';
-  ctx.fillText(`${t.name} Lv.${state.level}`, state.player.x, state.player.y - 30);
-
-  if (partner) {
-    ctx.font = '22px sans-serif';
-    ctx.fillText(partner.icon, state.player.x - 32, state.player.y + 14);
-  }
+  ctx.strokeStyle = 'rgba(15,23,42,0.9)';
+  ctx.lineWidth = 3;
+  const pLabel = `${t.name} Lv.${state.level}`;
+  ctx.strokeText(pLabel, state.player.x, state.player.y - 34);
+  ctx.fillText(pLabel, state.player.x, state.player.y - 34);
 }
 
 function loop() {
