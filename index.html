@@ -70,8 +70,7 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     box-shadow: 0 6px 16px rgba(0,0,0,0.45);
   }
-  .btn-cam { background: linear-gradient(135deg, #0284c7, #0369a1); }
-  .btn-shutter { width: 74px; height: 74px; background: linear-gradient(135deg, #ef4444, #b91c1c); font-size: 13px; }
+  .btn-action { width: 74px; height: 74px; background: linear-gradient(135deg, #ef4444, #b91c1c); font-size: 13px; }
   .btn-circle:active { transform: scale(0.93); }
 
   /* Overlays & Modals */
@@ -184,7 +183,7 @@
   <div id="hud-top" class="hidden">
     <div class="hud-group">
       <span class="badge" id="hud-trainer">🧢 지우 Lv.1</span>
-      <span class="badge" id="hud-partner">🤝 파트너 1/3</span>
+      <span class="badge" id="hud-partner">⚡ 피카츄 Lv.1</span>
       <span class="badge" id="hud-dex">📖 도감 1/18</span>
       <span class="badge" id="hud-balls">🔴 볼 x10</span>
       <span class="badge" id="hud-potions">🧪 상처약 x3</span>
@@ -204,8 +203,7 @@
   <div id="controls-bottom" class="hidden">
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <div class="action-buttons">
-      <button class="btn-circle btn-cam" onclick="toggleCameraMode()">📷<br>카메라</button>
-      <button class="btn-circle btn-shutter" onclick="triggerShutter()">🔴<br>셔터</button>
+      <button class="btn-circle btn-action" onclick="triggerInteract()">⚔️<br>배틀</button>
     </div>
   </div>
 
@@ -218,7 +216,7 @@
       <div class="title-logo">트리플 볼: 피카츄·파이리·이브이의 대모험</div>
       <div class="subtitle">
         세 개의 신비한 몬스터볼과 함께 떠나는 1인 스토리 탐험!<br>
-        108px 정밀 카메라 포획과 수학·영단어 학습 특훈으로 성장하세요.
+        배틀과 수학·영단어 학습 특훈으로 성장하세요.
       </div>
       <div class="intro-emblems">
         <div class="ball-orb" style="background:radial-gradient(circle at 30% 30%, #facc15, #ca8a04);">⚡</div>
@@ -349,7 +347,7 @@
         🌱 풀 → 💧 물, 🪨 바위에 2.2배 / 🔥 불꽃, 🕊️ 비행에 0.45배<br>
         🔮 에스퍼 → 🥊 격투, ☠️ 독에 2.2배 / 🔮 에스퍼에 0.45배
       </div>
-      <div style="font-size:12px; color:#93c5fd; margin-bottom:6px;">포획한 포켓몬을 클릭하면 <b>🤝 파트너(최대 3마리)</b>로 편성/해제할 수 있습니다. (첫 번째가 주 파트너)</div>
+      <div style="font-size:12px; color:#93c5fd; margin-bottom:6px;">포획한 포켓몬을 클릭하면 <b>👑 주 파트너</b>로 교체할 수 있습니다.</div>
       <div class="grid-3" id="dex-grid"></div>
       <button class="btn-secondary" onclick="closeModal('modal-dex')">닫기</button>
     </div>
@@ -360,233 +358,364 @@
 
 // --- Custom Vector Character & Pokemon Sprite Renderer ---
 function drawTrainerSprite(ctx, x, y, trainerId, scale = 1, time = 0) {
-  const bob = Math.sin(time * 0.008) * 2 * scale;
+  const bob = Math.sin(time * 0.008) * 2.5 * scale;
+  const armSwing = Math.sin(time * 0.01) * 0.15;
   ctx.save();
   ctx.translate(x, y + bob);
   ctx.scale(scale, scale);
 
   const palette = {
-    ash:     { hair: '#111827', cap: '#ef4444', capBill: '#f8fafc', shirt: '#1d4ed8', vest: '#ef4444', pants: '#334155', accent: '#facc15' },
-    serena:  { hair: '#d97706', cap: '#ec4899', capBill: '#fbcfe8', shirt: '#f8fafc', vest: '#1e293b', pants: '#0f172a', accent: '#f472b6' },
-    irsiner: { hair: '#1e3a8a', cap: '#0ea5e9', capBill: '#bae6fd', shirt: '#e0f2fe', vest: '#0284c7', pants: '#1e293b', accent: '#38bdf8' },
-    apollo:  { hair: '#312e81', cap: '#7c3aed', capBill: '#ddd6fe', shirt: '#1e1b4b', vest: '#8b5cf6', pants: '#090d16', accent: '#c084fc' }
+    ash:     { hair: '#1f2937', cap: '#dc2626', capBill: '#fef2f2', shirt: '#1e40af', vest: '#ef4444', pants: '#1e293b', accent: '#facc15', skin: '#fde68a' },
+    serena:  { hair: '#b45309', cap: '#db2777', capBill: '#fce7f3', shirt: '#f8fafc', vest: '#1e293b', pants: '#0f172a', accent: '#f472b6', skin: '#fde68a' },
+    irsiner: { hair: '#1e3a8a', cap: '#0284c7', capBill: '#e0f2fe', shirt: '#f0f9ff', vest: '#0ea5e9', pants: '#1e293b', accent: '#38bdf8', skin: '#fde68a' },
+    apollo:  { hair: '#312e81', cap: '#6d28d9', capBill: '#ede9fe', shirt: '#1e1b4b', vest: '#8b5cf6', pants: '#0f0a1a', accent: '#c084fc', skin: '#fde68a' }
   };
   const p = palette[trainerId] || palette.ash;
 
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  // Soft ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(0, 22, 16, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 24, 18, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Legs
+  // Legs with slight depth
   ctx.fillStyle = p.pants;
-  ctx.fillRect(-9, 10, 7, 11);
-  ctx.fillRect(2, 10, 7, 11);
+  ctx.beginPath(); ctx.roundRect(-10, 10, 8, 13, 2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(2, 10, 8, 13, 2); ctx.fill();
+  // Shoes
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.ellipse(-6, 23, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(6, 23, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Body & Jacket/Vest
+  // Body / shirt
   ctx.fillStyle = p.shirt;
   ctx.beginPath();
-  ctx.roundRect(-11, -3, 22, 15, 5);
+  ctx.roundRect(-12, -4, 24, 16, 6);
   ctx.fill();
 
+  // Vest / jacket sides
   ctx.fillStyle = p.vest;
-  ctx.fillRect(-11, -3, 6, 14);
-  ctx.fillRect(5, -3, 6, 14);
+  ctx.beginPath(); ctx.roundRect(-12, -4, 7, 15, 3); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(5, -4, 7, 15, 3); ctx.fill();
+
+  // Arms (simple)
+  ctx.fillStyle = p.skin;
+  ctx.save(); ctx.rotate(armSwing);
+  ctx.beginPath(); ctx.roundRect(-16, -1, 6, 12, 3); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.rotate(-armSwing);
+  ctx.beginPath(); ctx.roundRect(10, -1, 6, 12, 3); ctx.fill();
+  ctx.restore();
+
+  // Neck
+  ctx.fillStyle = p.skin;
+  ctx.beginPath(); ctx.arc(0, -6, 5, 0, Math.PI * 2); ctx.fill();
 
   // Head
-  ctx.fillStyle = '#fde68a';
+  ctx.fillStyle = p.skin;
   ctx.beginPath();
-  ctx.arc(0, -13, 12, 0, Math.PI * 2);
+  ctx.arc(0, -15, 13, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hair sides
+  // Hair side locks
   ctx.fillStyle = p.hair;
   ctx.beginPath();
-  ctx.arc(-11, -12, 4, 0, Math.PI * 2);
-  ctx.arc(11, -12, 4, 0, Math.PI * 2);
+  ctx.ellipse(-12, -14, 5, 7, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(12, -14, 5, 7, 0.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes
+  // Eyes with highlight
   ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(-4.5, -14, 2.4, 0, Math.PI * 2); ctx.arc(4.5, -14, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(-3.6, -14.7, 0.9, 0, Math.PI * 2); ctx.arc(5.4, -14.7, 0.9, 0, Math.PI * 2); ctx.fill();
+
+  // Small smile
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.arc(-4.5, -12, 2, 0, Math.PI * 2);
-  ctx.arc(4.5, -12, 2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(0, -11, 4, 0.15, Math.PI - 0.15);
+  ctx.stroke();
 
   // Cap dome
   ctx.fillStyle = p.cap;
   ctx.beginPath();
-  ctx.arc(0, -17, 12.5, Math.PI, 0);
+  ctx.arc(0, -19, 13.5, Math.PI, 0);
+  ctx.fill();
+  // Cap top highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(-3, -24, 7, 3, -0.3, 0, Math.PI * 2);
   ctx.fill();
 
-  // Cap emblem & visor
+  // Cap emblem
   ctx.fillStyle = p.accent;
   ctx.beginPath();
-  ctx.arc(0, -21, 3.5, 0, Math.PI * 2);
+  ctx.arc(0, -23, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.arc(-1, -24, 1.5, 0, Math.PI * 2);
   ctx.fill();
 
+  // Visor
   ctx.fillStyle = p.capBill;
   ctx.beginPath();
-  ctx.roundRect(-2, -18, 17, 4, 2);
+  ctx.roundRect(-1, -19, 18, 5, 2.5);
   ctx.fill();
 
   ctx.restore();
 }
 
 function drawPokemonSprite(ctx, x, y, monId, scale = 1, time = 0) {
-  const hop = Math.abs(Math.sin(time * 0.006 + monId)) * -4 * scale;
-  const wag = Math.sin(time * 0.012 + monId) * 0.22;
+  const hop = Math.abs(Math.sin(time * 0.006 + monId * 0.7)) * -5 * scale;
+  const wag = Math.sin(time * 0.012 + monId) * 0.25;
+  const blink = (Math.sin(time * 0.003 + monId) > 0.92) ? 0.3 : 1;
   ctx.save();
   ctx.translate(x, y + hop);
   ctx.scale(scale, scale);
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  // Soft ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(0, 19, 15, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 20, 16, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
   switch (monId) {
-    case 1: { // 피카츄 (노란 쥐 + 벼락 꼬리 + 빨간 볼)
-      ctx.save(); ctx.translate(10, 4); ctx.rotate(wag);
+    case 1: { // 피카츄 - higher detail
+      // Lightning tail
+      ctx.save(); ctx.translate(11, 5); ctx.rotate(wag);
       ctx.fillStyle = '#eab308';
       ctx.beginPath();
-      ctx.moveTo(0, 0); ctx.lineTo(10, -8); ctx.lineTo(7, -2); ctx.lineTo(18, -14); ctx.lineTo(10, 6); ctx.closePath();
-      ctx.fill(); ctx.restore();
-
+      ctx.moveTo(0, 0); ctx.lineTo(9, -9); ctx.lineTo(6, -3); ctx.lineTo(17, -16); ctx.lineTo(11, 5); ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#facc15';
-      ctx.beginPath(); ctx.ellipse(0, 5, 12, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(1, 0); ctx.lineTo(8, -7); ctx.lineTo(6, -2); ctx.lineTo(14, -12); ctx.lineTo(10, 4); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Body
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.ellipse(0, 6, 13, 14, 0, 0, Math.PI * 2); ctx.fill();
+      // Belly
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath(); ctx.ellipse(0, 8, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
 
       // Ears
-      ctx.save(); ctx.translate(-7, -6); ctx.rotate(-0.35);
-      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, -9, 3.5, 10, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.ellipse(0, -16, 3.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(-8, -7); ctx.rotate(-0.4);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, -10, 4, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(0, -17, 3.8, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.translate(8, -7); ctx.rotate(0.4);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, -10, 4, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(0, -17, 3.8, 4.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
-      ctx.save(); ctx.translate(7, -6); ctx.rotate(0.35);
-      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, -9, 3.5, 10, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.ellipse(0, -16, 3.5, 4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // Head & Cheeks
+      // Head
       ctx.fillStyle = '#facc15';
-      ctx.beginPath(); ctx.arc(0, -3, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -4, 13, 0, Math.PI * 2); ctx.fill();
+
+      // Red cheeks
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(-8, 0, 3.2, 0, Math.PI * 2); ctx.arc(8, 0, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111827';
-      ctx.beginPath(); ctx.arc(-5, -4, 2.2, 0, Math.PI * 2); ctx.arc(5, -4, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-9, 1, 3.8, 0, Math.PI * 2); ctx.arc(9, 1, 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(-10, 0, 1.4, 0, Math.PI * 2); ctx.arc(8, 0, 1.4, 0, Math.PI * 2); ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.ellipse(-5, -5, 2.6, 2.6 * blink, 0, 0, Math.PI * 2); ctx.ellipse(5, -5, 2.6, 2.6 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      if (blink > 0.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-4, -6, 1.1, 0, Math.PI * 2); ctx.arc(6, -6, 1.1, 0, Math.PI * 2); ctx.fill();
+      }
+      // Nose
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(0, -2, 1.2, 0, Math.PI * 2); ctx.fill();
       break;
     }
-    case 2: case 16: { // 파이리 / 리자몽 (주황 도마뱀 + 꼬리 불꽃)
+    case 2: case 16: { // 파이리 / 리자몽
       const isCharizard = monId === 16;
       const bodyCol = isCharizard ? '#ea580c' : '#f97316';
       const bellyCol = '#fef08a';
       if (isCharizard) {
-        ctx.fillStyle = '#0284c7';
-        ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-26, -18); ctx.lineTo(-16, 4); ctx.closePath();
-        ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(26, -18); ctx.lineTo(16, 4); ctx.closePath();
-        ctx.fill();
+        // Wings
+        ctx.fillStyle = '#0369a1';
+        ctx.beginPath(); ctx.moveTo(-7, -2); ctx.lineTo(-28, -20); ctx.lineTo(-18, 6); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(7, -2); ctx.lineTo(28, -20); ctx.lineTo(18, 6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath(); ctx.moveTo(-9, -1); ctx.lineTo(-24, -16); ctx.lineTo(-16, 3); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(9, -1); ctx.lineTo(24, -16); ctx.lineTo(16, 3); ctx.closePath(); ctx.fill();
       }
-      // Tail & Flame
-      ctx.save(); ctx.translate(11, 8); ctx.rotate(wag);
-      ctx.strokeStyle = bodyCol; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -2, 13, -10); ctx.stroke();
-      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(13, -13, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(13, -12, 3.2, 0, Math.PI * 2); ctx.fill();
+      // Tail + flame
+      ctx.save(); ctx.translate(12, 9); ctx.rotate(wag);
+      ctx.strokeStyle = bodyCol; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(11, -3, 14, -12); ctx.stroke();
+      // Flame layers
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(14, -15, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(14, -16, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(14, -15, 3, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
+      // Body
       ctx.fillStyle = bodyCol;
-      ctx.beginPath(); ctx.ellipse(0, 5, 11, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 6, 12, 13, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = bellyCol;
-      ctx.beginPath(); ctx.ellipse(-2, 6, 7, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-1, 7, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
+      // Head
       ctx.fillStyle = bodyCol;
-      ctx.beginPath(); ctx.arc(0, -7, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111827';
-      ctx.beginPath(); ctx.arc(-4, -8, 2.2, 0, Math.PI * 2); ctx.arc(5, -8, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -8, 12, 0, Math.PI * 2); ctx.fill();
+      // Snout
+      ctx.fillStyle = bellyCol;
+      ctx.beginPath(); ctx.ellipse(0, -5, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+      // Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.ellipse(-5, -10, 2.4, 2.4 * blink, 0, 0, Math.PI * 2); ctx.ellipse(5, -10, 2.4, 2.4 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      if (blink > 0.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-4, -11, 1, 0, Math.PI * 2); ctx.arc(6, -11, 1, 0, Math.PI * 2); ctx.fill();
+      }
       break;
     }
-    case 3: { // 이브이 (갈색 여우 + 크림색 목털)
-      ctx.save(); ctx.translate(10, 7); ctx.rotate(wag);
+    case 3: { // 이브이
+      // Fluffy tail
+      ctx.save(); ctx.translate(11, 8); ctx.rotate(wag);
       ctx.fillStyle = '#92400e';
-      ctx.beginPath(); ctx.ellipse(6, -3, 9, 6, -0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(7, -4, 10, 7, -0.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fef3c7';
-      ctx.beginPath(); ctx.arc(11, -6, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(13, -7, 5, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
+      // Body
       ctx.fillStyle = '#b45309';
-      ctx.beginPath(); ctx.ellipse(0, 6, 11, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 7, 12, 12, 0, 0, Math.PI * 2); ctx.fill();
+      // Cream collar
       ctx.fillStyle = '#fde68a';
-      ctx.beginPath(); ctx.ellipse(0, 1, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 2, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // Head
       ctx.fillStyle = '#b45309';
-      ctx.beginPath(); ctx.arc(0, -6, 10.5, 0, Math.PI * 2); ctx.fill();
-
+      ctx.beginPath(); ctx.arc(0, -7, 11.5, 0, Math.PI * 2); ctx.fill();
       // Long ears
       ctx.fillStyle = '#78350f';
-      ctx.beginPath(); ctx.ellipse(-8, -17, 4, 11, -0.3, 0, Math.PI * 2); ctx.ellipse(8, -17, 4, 11, 0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111827';
-      ctx.beginPath(); ctx.arc(-4, -6, 2.2, 0, Math.PI * 2); ctx.arc(4, -6, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-9, -18, 4.5, 12, -0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(9, -18, 4.5, 12, 0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.ellipse(-9, -17, 2.5, 7, -0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(9, -17, 2.5, 7, 0.35, 0, Math.PI * 2); ctx.fill();
+      // Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.ellipse(-4.5, -7, 2.5, 2.5 * blink, 0, 0, Math.PI * 2); ctx.ellipse(4.5, -7, 2.5, 2.5 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      if (blink > 0.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-3.5, -8, 1, 0, Math.PI * 2); ctx.arc(5.5, -8, 1, 0, Math.PI * 2); ctx.fill();
+      }
+      // Nose
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.ellipse(0, -4, 1.8, 1.2, 0, 0, Math.PI * 2); ctx.fill();
       break;
     }
-    case 4: case 10: { // 꼬부기 / 고라파덕 (하늘색/노란색 물 포켓몬)
+    case 4: case 10: { // 꼬부기 / 고라파덕
       const isPsyduck = monId === 10;
       const col = isPsyduck ? '#facc15' : '#38bdf8';
+      // Body
       ctx.fillStyle = col;
-      ctx.beginPath(); ctx.ellipse(0, 5, 12, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 6, 13, 12, 0, 0, Math.PI * 2); ctx.fill();
       if (!isPsyduck) {
-        ctx.fillStyle = '#92400e';
-        ctx.beginPath(); ctx.arc(4, 5, 9, -Math.PI/2, Math.PI/2); ctx.fill();
+        // Shell
+        ctx.fillStyle = '#a16207';
+        ctx.beginPath(); ctx.arc(5, 5, 10, -Math.PI * 0.6, Math.PI * 0.6); ctx.fill();
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath(); ctx.arc(5, 5, 7, -Math.PI * 0.55, Math.PI * 0.55); ctx.fill();
       }
+      // Head
       ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(0, -7, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -8, 12, 0, Math.PI * 2); ctx.fill();
       if (isPsyduck) {
+        // Beak
         ctx.fillStyle = '#f59e0b';
-        ctx.beginPath(); ctx.ellipse(0, -4, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, -5, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = '#111827';
-      ctx.beginPath(); ctx.arc(-4, -8, 2.2, 0, Math.PI * 2); ctx.arc(4, -8, 2.2, 0, Math.PI * 2); ctx.fill();
+      // Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.ellipse(-5, -10, 2.5, 2.5 * blink, 0, 0, Math.PI * 2); ctx.ellipse(5, -10, 2.5, 2.5 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      if (blink > 0.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-4, -11, 1, 0, Math.PI * 2); ctx.arc(6, -11, 1, 0, Math.PI * 2); ctx.fill();
+      }
       break;
     }
-    case 5: case 11: { // 이상해씨 / 모다피 (청록/초록 풀 포켓몬)
+    case 5: case 11: { // 이상해씨 / 모다피
       const col = monId === 5 ? '#2dd4bf' : '#4ade80';
+      // Body
       ctx.fillStyle = col;
-      ctx.beginPath(); ctx.ellipse(0, 4, 13, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 5, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
+      // Leaf / bulb
       ctx.fillStyle = '#16a34a';
-      ctx.beginPath(); ctx.ellipse(0, -7, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -8, 12, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.ellipse(-2, -10, 8, 6, -0.2, 0, Math.PI * 2); ctx.fill();
+      // Eyes
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(-4, -3, 2, 0, Math.PI * 2); ctx.arc(4, -3, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-5, -2, 2.5, 0, Math.PI * 2); ctx.arc(5, -2, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-4.2, -2.6, 0.9, 0, Math.PI * 2); ctx.arc(5.8, -2.6, 0.9, 0, Math.PI * 2); ctx.fill();
       break;
     }
-    case 15: { // 보스 갸라도스 (푸른 용 + 지느러미)
-      ctx.fillStyle = '#2563eb';
-      ctx.beginPath(); ctx.ellipse(0, 4, 16, 15, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath(); ctx.ellipse(-3, 6, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+    case 15: { // 갸라도스
       ctx.fillStyle = '#1d4ed8';
-      ctx.beginPath(); ctx.arc(0, -10, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 5, 17, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath(); ctx.ellipse(-3, 7, 10, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e40af';
+      ctx.beginPath(); ctx.arc(0, -11, 14, 0, Math.PI * 2); ctx.fill();
+      // Crest
       ctx.fillStyle = '#f8fafc';
-      ctx.beginPath(); ctx.moveTo(-6, -21); ctx.lineTo(0, -29); ctx.lineTo(6, -21); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-7, -22); ctx.lineTo(0, -32); ctx.lineTo(7, -22); ctx.closePath(); ctx.fill();
+      // Fins
+      ctx.fillStyle = '#3b82f6';
+      ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-26, -8); ctx.lineTo(-18, 8); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(26, -8); ctx.lineTo(18, 8); ctx.closePath(); ctx.fill();
+      // Eyes
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(-5, -11, 2.5, 0, Math.PI * 2); ctx.arc(5, -11, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-6, -12, 3, 0, Math.PI * 2); ctx.arc(6, -12, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(-6, -12, 1.3, 0, Math.PI * 2); ctx.arc(6, -12, 1.3, 0, Math.PI * 2); ctx.fill();
       break;
     }
-    case 17: case 18: { // 보스 후딘 / 뮤츠 (보라·연보라 에스퍼)
-      const col = monId === 18 ? '#c084fc' : '#eab308';
+    case 17: case 18: { // 후딘 / 뮤츠
+      const isMewtwo = monId === 18;
+      const col = isMewtwo ? '#c084fc' : '#eab308';
+      const headCol = isMewtwo ? '#a855f7' : '#ca8a04';
       ctx.fillStyle = col;
-      ctx.beginPath(); ctx.ellipse(0, 5, 13, 14, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#a855f7';
-      ctx.beginPath(); ctx.arc(0, -10, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 6, 14, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.arc(0, -11, 13, 0, Math.PI * 2); ctx.fill();
+      // Psychic glow
+      ctx.strokeStyle = 'rgba(168,85,247,0.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -11, 16, 0, Math.PI * 2); ctx.stroke();
+      // Eyes
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(-4, -10, 2.2, 0, Math.PI * 2); ctx.arc(4, -10, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-5, -12, 2.8, 0, Math.PI * 2); ctx.arc(5, -12, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(-5, -12, 1.2, 0, Math.PI * 2); ctx.arc(5, -12, 1.2, 0, Math.PI * 2); ctx.fill();
       break;
     }
-    default: { // 기타 야생 포켓몬 (구구, 캐터피, 꼬마돌, 식스테일, 알통몬, 아보, 쥬쥬)
+    default: { // Generic wild
       const colors = { 6: '#a8a29e', 7: '#84cc16', 8: '#78716c', 9: '#fb923c', 12: '#d97706', 13: '#a855f7', 14: '#e2e8f0' };
       const col = colors[monId] || '#38bdf8';
       ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(0, 2, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111827';
-      ctx.beginPath(); ctx.arc(-4, 0, 2.2, 0, Math.PI * 2); ctx.arc(4, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 3, 14, 0, Math.PI * 2); ctx.fill();
+      // Highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.beginPath(); ctx.ellipse(-4, -2, 6, 4, -0.3, 0, Math.PI * 2); ctx.fill();
+      // Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.ellipse(-5, 0, 2.5, 2.5 * blink, 0, 0, Math.PI * 2); ctx.ellipse(5, 0, 2.5, 2.5 * blink, 0, 0, Math.PI * 2); ctx.fill();
+      if (blink > 0.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-4, -1, 1, 0, Math.PI * 2); ctx.arc(6, -1, 1, 0, Math.PI * 2); ctx.fill();
+      }
       break;
     }
   }
@@ -720,10 +849,10 @@ function getTypeMultiplier(atkType, defType) {
 
 const STORY_CHAPTERS = [
   {
-    step: 1, title: '제1장: 태초의 숲과 카메라 포획',
+    step: 1, title: '제1장: 태초의 숲과 첫 배틀',
     goalText: '야생 포켓몬 2마리 포획하기', targetCount: 2,
     introDlg: [
-      { speaker: '세레나', text: '모험을 시작했구나! [📷 카메라]를 켜고 108px 프레임 안에 야생 포켓몬을 맞춘 뒤 [🔴 셔터]를 눌러 포획해 봐!' },
+      { speaker: '세레나', text: '모험을 시작했구나! 야생 포켓몬에게 가까이 다가가 [⚔️ 배틀] 버튼을 눌러 승부를 걸어봐!' },
       { speaker: '세레나', text: '상단 [📚 학습특훈]에서 수학이나 영단어 문제를 맞히면 트레이너와 파트너 레벨이 쑥쑥 올라갈 거야!' }
     ]
   },
@@ -776,10 +905,19 @@ const ENG_WORDS = [
   { q: 'Adventure', a: '모험', opts: ['숙제', '모험', '약속', '여행가방'] }
 ];
 
-// --- Audio Engine (Web Audio API) ---
+// --- Audio Engine (Real BGM + SFX) ---
 let audioCtx = null;
 let isMuted = false;
-let bgmTimer = null;
+let currentBgm = null; // 'field' | 'battle' | null
+
+const bgmField = new Audio('bgm-field.mp3');
+const bgmBattle1 = new Audio('bgm-battle1.mp3');
+const bgmBattle2 = new Audio('bgm-battle2.mp3');
+[bgmField, bgmBattle1, bgmBattle2].forEach(a => {
+  a.loop = true;
+  a.volume = 0.45;
+  a.preload = 'auto';
+});
 
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -801,21 +939,44 @@ function playTone(freq, dur = 0.12, type = 'triangle', vol = 0.08) {
   osc.stop(audioCtx.currentTime + dur);
 }
 
+function stopAllBgm() {
+  [bgmField, bgmBattle1, bgmBattle2].forEach(a => {
+    a.pause();
+    a.currentTime = 0;
+  });
+  currentBgm = null;
+}
+
+function startFieldBgm() {
+  if (isMuted) return;
+  stopAllBgm();
+  bgmField.volume = 0.42;
+  bgmField.play().catch(() => {});
+  currentBgm = 'field';
+}
+
+function startBattleBgm() {
+  if (isMuted) return;
+  stopAllBgm();
+  const track = Math.random() < 0.5 ? bgmBattle1 : bgmBattle2;
+  track.volume = 0.5;
+  track.play().catch(() => {});
+  currentBgm = 'battle';
+}
+
 function startBgm() {
-  if (bgmTimer) clearInterval(bgmTimer);
-  const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 392.00];
-  let idx = 0;
-  bgmTimer = setInterval(() => {
-    if (!isMuted && state.started) {
-      playTone(notes[idx % notes.length], 0.28, 'sine', 0.035);
-      idx++;
-    }
-  }, 420);
+  startFieldBgm();
 }
 
 function toggleMute() {
   isMuted = !isMuted;
   document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+  if (isMuted) {
+    stopAllBgm();
+  } else if (state.started) {
+    if (state.battle) startBattleBgm();
+    else startFieldBgm();
+  }
 }
 
 // --- Game State (Initial Concept: Partner Pikachu ready from start) ---
@@ -826,14 +987,12 @@ const state = {
   trainerId: 'ash',
   level: 1,
   partnerId: 1,
-  partnerIds: [1],
   caughtIds: [1],
   balls: 10,
   potions: 3,
   chapter: 1,
   defeatedBosses: [],
   player: { x: 400, y: 300, speed: 3.4 },
-  cameraMode: false,
   wildMons: [],
   dialogueQueue: [],
   battle: null,
@@ -885,7 +1044,6 @@ function startNewWithTrainer() {
   state.trainerId = selectedTrainerId;
   state.level = 1;
   state.partnerId = 1;
-  state.partnerIds = [1];
   state.caughtIds = [1];
   state.balls = 10;
   state.potions = 3;
@@ -917,8 +1075,7 @@ function saveCurrentSlot(showMsg = true) {
   const payload = {
     trainerId: state.trainerId,
     level: state.level,
-    partnerId: state.partnerIds[0] || state.partnerId || 1,
-    partnerIds: state.partnerIds.slice(0, 3),
+    partnerId: state.partnerId,
     caughtIds: state.caughtIds,
     balls: state.balls,
     potions: state.potions,
@@ -972,8 +1129,7 @@ function loadTrainerSlot(trainerId) {
     started: true,
     trainerId: d.trainerId,
     level: d.level,
-    partnerIds: Array.isArray(d.partnerIds) && d.partnerIds.length ? d.partnerIds.slice(0, 3) : [d.partnerId || 1],
-    partnerId: (Array.isArray(d.partnerIds) && d.partnerIds.length ? d.partnerIds[0] : (d.partnerId || 1)),
+    partnerId: d.partnerId || 1,
     caughtIds: d.caughtIds && d.caughtIds.length ? d.caughtIds : [1],
     balls: d.balls,
     potions: d.potions,
@@ -988,19 +1144,11 @@ function loadTrainerSlot(trainerId) {
 }
 
 // --- HUD & Mission ---
-function getActivePartners() {
-  const ids = (Array.isArray(state.partnerIds) && state.partnerIds.length ? state.partnerIds : [state.partnerId || 1]).slice(0, 3);
-  state.partnerIds = ids;
-  state.partnerId = ids[0];
-  return ids.map(id => POKEDEX.find(m => m.id === id)).filter(Boolean);
-}
-
 function updateHud() {
   const t = TRAINERS.find(x => x.id === state.trainerId);
-  const partners = getActivePartners();
-  const lead = partners[0] || POKEDEX[0];
+  const p = POKEDEX.find(x => x.id === state.partnerId) || POKEDEX[0];
   document.getElementById('hud-trainer').textContent = `${t.icon} ${t.name} Lv.${state.level}`;
-  document.getElementById('hud-partner').textContent = `🤝 파트너 ${partners.length}/3 (${lead.name})`;
+  document.getElementById('hud-partner').textContent = `👑 ${p.name} Lv.${state.level}`;
   document.getElementById('hud-dex').textContent = `📖 도감 ${state.caughtIds.length}/18`;
   document.getElementById('hud-balls').textContent = `🔴 볼 x${state.balls}`;
   document.getElementById('hud-potions').textContent = `🧪 상처약 x${state.potions}`;
@@ -1112,55 +1260,16 @@ function spawnWildMonsters() {
   }
 }
 
-function toggleCameraMode() {
-  playTone(620, 0.08);
-  state.cameraMode = !state.cameraMode;
-  showToast(state.cameraMode ? '📷 정밀 카메라 모드 ON! 포켓몬을 프레임 안에 맞추세요!' : '📷 카메라 모드 OFF');
-}
-
-function triggerShutter() {
+function triggerInteract() {
   playTone(880, 0.1, 'square');
   const px = state.player.x;
   const py = state.player.y;
-  const target = state.wildMons.find(w => Math.hypot(w.x - px, w.y - py) <= 108);
+  const target = state.wildMons.find(w => Math.hypot(w.x - px, w.y - py) <= 90);
   if (!target) {
-    showToast('⚠️ 108px 조준 범위 안에 포켓몬이 없습니다! 가까이 다가가세요.');
+    showToast('⚠️ 근처에 포켓몬이 없습니다! 가까이 다가가세요.');
     return;
   }
-  if (target.isBoss) {
-    startBattle(target);
-    return;
-  }
-  if (state.cameraMode) {
-    attemptCapture(target, 0.72);
-  } else {
-    startBattle(target);
-  }
-}
-
-function attemptCapture(target, baseRate) {
-  if (state.balls <= 0) {
-    showToast('❌ 몬스터볼이 부족합니다! 미션을 클리어하세요.');
-    return;
-  }
-  state.balls--;
-  const bonus = state.trainerId === 'ash' ? 0.1 : 0;
-  if (Math.random() < baseRate + bonus) {
-    playTone(980, 0.2);
-    if (!state.caughtIds.includes(target.mon.id)) {
-      state.caughtIds.push(target.mon.id);
-    }
-    state.wildMons = state.wildMons.filter(w => w.uid !== target.uid);
-    if (state.wildMons.filter(w => !w.isBoss).length < 4) spawnWildMonsters();
-    showToast(`🎉 찰칵! 야생 [${target.mon.name}] 포획 성공!`);
-    updateHud();
-    checkChapterProgress();
-    saveCurrentSlot(false);
-  } else {
-    playTone(300, 0.18);
-    showToast(`💨 아깝다! [${target.mon.name}]이(가) 볼에서 빠져나왔다!`);
-    updateHud();
-  }
+  startBattle(target);
 }
 
 // --- Battle System (Type Balance 2.2x / 0.45x) ---
@@ -1181,6 +1290,7 @@ function startBattle(target) {
     enHp: enMaxHp,
     enMaxHp: enMaxHp
   };
+  startBattleBgm();
   document.getElementById('modal-battle').classList.remove('hidden');
   document.getElementById('battle-title').textContent = target.isBoss ? `👑 보스 결전: ${target.mon.name}!` : `⚔️ 야생 ${target.mon.name} 배틀!`;
   document.getElementById('btn-battle-ball').style.display = target.isBoss ? 'none' : 'inline-block';
@@ -1277,6 +1387,7 @@ function throwBattleBall() {
     state.wildMons = state.wildMons.filter(w => w.uid !== b.targetUid);
     closeModal('modal-battle');
     state.battle = null;
+    startFieldBgm();
     updateHud();
     checkChapterProgress();
     saveCurrentSlot(false);
@@ -1304,14 +1415,13 @@ function usePotionInBattle() {
 
 function switchPartnerInBattle() {
   const b = state.battle;
-  const partners = getActivePartners();
-  if (!b || partners.length <= 1) {
-    document.getElementById('battle-log').textContent = '교체할 다른 파트너 포켓몬이 없습니다! (도감에서 최대 3마리 편성 가능)';
+  if (!b || state.caughtIds.length <= 1) {
+    document.getElementById('battle-log').textContent = '교체할 다른 포켓몬이 없습니다!';
     return;
   }
-  const idx = partners.findIndex(m => m.id === b.myMon.id);
-  const nextMon = partners[(idx + 1) % partners.length];
-  const nextId = nextMon.id;
+  const idx = state.caughtIds.indexOf(state.partnerId);
+  const nextId = state.caughtIds[(idx + 1) % state.caughtIds.length];
+  state.partnerId = nextId;
   const nextMon = POKEDEX.find(m => m.id === nextId);
   b.myMon = nextMon;
   b.myMaxHp = nextMon.hp + state.level * 12;
@@ -1332,6 +1442,7 @@ function winBattle() {
   if (state.wildMons.filter(w => !w.isBoss).length < 4) spawnWildMonsters();
   closeModal('modal-battle');
   state.battle = null;
+  startFieldBgm();
   updateHud();
   checkChapterProgress();
   saveCurrentSlot(false);
@@ -1342,12 +1453,14 @@ function loseBattle() {
   playTone(220, 0.3);
   closeModal('modal-battle');
   state.battle = null;
+  startFieldBgm();
   showToast('💫 상성 불리 또는 레벨 부족으로 패배했습니다! [📚 학습특훈]으로 레벨업 후 재도전하세요!');
 }
 
 function fleeBattle() {
   closeModal('modal-battle');
   state.battle = null;
+  startFieldBgm();
 }
 
 // --- Study Quiz Level-Up System ---
@@ -1357,97 +1470,50 @@ function openStudyModal() {
   generateQuiz();
 }
 
-const QUIZ_DIFFICULTIES = {
-  easy: { label: '초급', exp: 35, badge: '🟢 초급' },
-  mid:  { label: '중급', exp: 65, badge: '🟡 중급' },
-  hard: { label: '고급', exp: 100, badge: '🔴 고급' }
-};
-
-function setQuizDifficulty(diff) {
-  state.quizDifficulty = diff;
-  playTone(560, 0.08);
-  generateQuiz();
-}
-
 function setQuizMode(mode) {
   state.quizMode = mode;
-  playTone(560, 0.08);
   generateQuiz();
-}
-
-function grantExp(amount) {
-  state.exp += amount;
-  let leveledUp = 0;
-  while (state.exp >= state.maxExp) {
-    state.exp -= state.maxExp;
-    state.level++;
-    state.maxExp = Math.round(state.maxExp * 1.25);
-    leveledUp++;
-  }
-  return leveledUp;
 }
 
 function generateQuiz() {
   document.getElementById('quiz-feedback').textContent = '';
-  const diffCfg = QUIZ_DIFFICULTIES[state.quizDifficulty] || QUIZ_DIFFICULTIES.easy;
   const mode = state.quizMode === 'mix' ? (Math.random() < 0.5 ? 'math' : 'eng') : state.quizMode;
 
   if (mode === 'math') {
-    document.getElementById('quiz-category').textContent = `[수학 특훈 · ${diffCfg.badge} · +${diffCfg.exp} EXP]`;
-    let a = 2, b = 2, ans = 4, qText = '2 + 2 = ?';
-    if (state.quizDifficulty === 'easy') {
-      a = Math.floor(Math.random() * 12) + 2;
-      b = Math.floor(Math.random() * 12) + 2;
-      ans = a + b;
-      qText = `${a} + ${b} = ?`;
-    } else if (state.quizDifficulty === 'mid') {
-      a = Math.floor(Math.random() * 9) + 2;
-      b = Math.floor(Math.random() * 9) + 2;
-      ans = a * b;
-      qText = `${a} × ${b} = ?`;
-    } else {
-      a = Math.floor(Math.random() * 15) + 4;
-      b = Math.floor(Math.random() * 12) + 3;
-      const c = Math.floor(Math.random() * 18) + 5;
-      ans = a * b + c;
-      qText = `(${a} × ${b}) + ${c} = ?`;
-    }
-    const spread = state.quizDifficulty === 'hard' ? 14 : 6;
+    document.getElementById('quiz-category').textContent = `[수학 특훈 · Lv.${state.level} 난이도]`;
+    const maxN = 8 + state.level * 4;
+    const a = Math.floor(Math.random() * maxN) + 2;
+    const b = Math.floor(Math.random() * maxN) + 2;
+    const isMul = state.level >= 3 && Math.random() < 0.45;
+    const ans = isMul ? a * Math.min(9, b) : a + b;
+    const qText = isMul ? `${a} × ${Math.min(9, b)} = ?` : `${a} + ${b} = ?`;
     const set = new Set([ans]);
-    while (set.size < 4) set.add(Math.max(1, ans + Math.floor(Math.random() * (spread * 2 + 1)) - spread));
+    while (set.size < 4) set.add(Math.max(1, ans + Math.floor(Math.random() * 11) - 5));
     const opts = Array.from(set).sort(() => Math.random() - 0.5);
-    state.currentQuiz = { ans: String(ans), expGain: diffCfg.exp, diffLabel: diffCfg.label };
+    state.currentQuiz = { ans: String(ans) };
     document.getElementById('quiz-question').textContent = qText;
     renderQuizOptions(opts.map(String));
   } else {
-    document.getElementById('quiz-category').textContent = `[영단어 특훈 · ${diffCfg.badge} · +${diffCfg.exp} EXP]`;
-    const poolByDiff = {
-      easy: ENG_WORDS.slice(0, 4),
-      mid: ENG_WORDS.slice(4, 8),
-      hard: ENG_WORDS.slice(8, 12)
-    };
-    const pool = poolByDiff[state.quizDifficulty] || ENG_WORDS;
-    const item = pool[Math.floor(Math.random() * pool.length)];
+    document.getElementById('quiz-category').textContent = `[영단어 특훈 · 기초 어휘]`;
+    const item = ENG_WORDS[Math.floor(Math.random() * ENG_WORDS.length)];
     const opts = [...item.opts].sort(() => Math.random() - 0.5);
-    state.currentQuiz = { ans: item.a, expGain: diffCfg.exp, diffLabel: diffCfg.label };
+    state.currentQuiz = { ans: item.a };
     document.getElementById('quiz-question').textContent = `"${item.q}" 의 뜻은 무엇일까요?`;
     renderQuizOptions(opts);
   }
 }
 
 function renderQuizOptions(opts) {
-  document.getElementById('quiz-options').innerHTML = opts.map((opt, i) => {
-    const safeOpt = opt.replace(/'/g, "\'");
-    return `<button class="quiz-opt" onclick="submitQuizAnswer('${safeOpt}')">${i + 1}. ${opt}</button>`;
-  }).join('');
+  document.getElementById('quiz-options').innerHTML = opts.map((opt, i) => `
+    <button class="quiz-opt" onclick="submitQuizAnswer('${opt.replace(/'/g, "\'")}')">${i + 1}. ${opt}</button>
+  `).join('');
 }
 
 function submitQuizAnswer(choice) {
   if (!state.currentQuiz) return;
   const fb = document.getElementById('quiz-feedback');
-  const gain = state.currentQuiz.expGain || 35;
   if (choice === state.currentQuiz.ans) {
-    const ups = grantExp(gain);
+    state.level++;
     state.quizCombo++;
     playTone(880, 0.16);
     let bonusMsg = '';
@@ -1455,9 +1521,8 @@ function submitQuizAnswer(choice) {
       state.potions++;
       bonusMsg = ' + 🔥 3연속 콤보 보너스 상처약 +1!';
     }
-    const lvMsg = ups > 0 ? ` ⬆️ 레벨업! 현재 Lv.${state.level}!` : ` (현재 EXP ${state.exp}/${state.maxExp})`;
     fb.style.color = '#4ade80';
-    fb.textContent = `⭕ 정답! [${state.currentQuiz.diffLabel}] +${gain} EXP 획득!${lvMsg}${bonusMsg}`;
+    fb.textContent = `⭕ 정답! 주 캐릭터 & 파트너가 Lv.${state.level}로 레벨업했습니다!${bonusMsg}`;
     document.getElementById('study-combo-badge').textContent = `🔥 ${state.quizCombo}연속 정답`;
     updateHud();
     saveCurrentSlot(false);
@@ -1494,57 +1559,32 @@ function openMissionModal() {
 
 function openDexModal() {
   const grid = document.getElementById('dex-grid');
-  const partners = getActivePartners();
   grid.innerHTML = POKEDEX.map(p => {
     const caught = state.caughtIds.includes(p.id);
-    const slotIdx = partners.findIndex(m => m.id === p.id);
-    const isPartner = slotIdx !== -1;
-    const badgeLabel = slotIdx === 0 ? '👑 주파트너' : isPartner ? `🤝 파트너#${slotIdx + 1}` : '';
+    const isPartner = state.partnerId === p.id;
     const spriteHtml = caught
       ? `<img src="${renderSpriteToDataUrl((c, x, y, sc, tm) => drawPokemonSprite(c, x, y, p.id, sc, tm), 64)}" alt="${p.name}" style="width:52px; height:52px; object-fit:contain; margin:0 auto; display:block;" />`
       : `<div style="height:52px; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:900; color:#64748b;">?</div>`;
     return `
       <div class="select-card ${isPartner ? 'active' : ''}" style="opacity:${caught ? 1 : 0.45};"
-           onclick="${caught ? `togglePartnerSlot(${p.id})` : ''}">
+           onclick="${caught ? `setMainPartner(${p.id})` : ''}">
         ${spriteHtml}
         <div style="font-size:12px; font-weight:800;">${caught ? p.name : '미발견'}</div>
-        <div style="font-size:10px; color:#38bdf8;">${caught ? p.type : '???'}</div>
-        <div style="font-size:10px; color:#fde047; font-weight:800; margin-top:2px;">${badgeLabel}</div>
+        <div style="font-size:10px; color:#38bdf8;">${caught ? p.type : '???'} ${isPartner ? '👑' : ''}</div>
       </div>
     `;
   }).join('');
   document.getElementById('modal-dex').classList.remove('hidden');
 }
 
-function togglePartnerSlot(id) {
-  const partners = getActivePartners();
-  const p = POKEDEX.find(m => m.id === id);
-  const idx = partners.findIndex(m => m.id === id);
-
-  if (idx !== -1) {
-    if (partners.length === 1) {
-      showToast('⚠️ 최소 1마리의 파트너 포켓몬은 함께해야 합니다!');
-      return;
-    }
-    partners.splice(idx, 1);
-    state.partnerIds = partners.map(m => m.id);
-    state.partnerId = state.partnerIds[0];
-    playTone(460, 0.1);
-    showToast(`🤝 [${p.name}]이(가) 파트너 편성에서 제외되었습니다. (${state.partnerIds.length}/3)`);
-  } else {
-    if (partners.length >= 3) {
-      showToast('⚠️ 파트너 포켓몬은 최대 3마리까지만 보유할 수 있습니다! 기존 파트너를 눌러 해제하세요.');
-      return;
-    }
-    state.partnerIds = [...partners.map(m => m.id), id];
-    state.partnerId = state.partnerIds[0];
-    playTone(660, 0.1);
-    showToast(`🤝 [${p.name}]이(가) 파트너로 합류했습니다! (${state.partnerIds.length}/3)`);
-  }
-
+function setMainPartner(id) {
+  state.partnerId = id;
+  playTone(660, 0.1);
   updateHud();
   openDexModal();
   saveCurrentSlot(false);
+  const p = POKEDEX.find(m => m.id === id);
+  showToast(`👑 주 파트너가 [${p.name}](${p.type})로 변경되었습니다!`);
 }
 
 function closeModal(id) {
@@ -1590,66 +1630,25 @@ function handleJoy(e) {
 const keys = {};
 window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
-  if (e.key.toLowerCase() === 'c' && state.started) toggleCameraMode();
   if (e.code === 'Space' && state.started) {
     if (!document.getElementById('dialogue-box').classList.contains('hidden')) advanceDialogue();
-    else triggerShutter();
+    else triggerInteract();
   }
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-const gpPrev = { buttons: [] };
-window.addEventListener('gamepadconnected', e => {
-  showToast(`🎮 컨트롤러 연결됨: ${e.gamepad.id.slice(0, 28)}`);
-});
-window.addEventListener('gamepaddisconnected', () => {
-  showToast('🎮 컨트롤러 연결이 해제되었습니다.');
-});
-
 function pollGamepad() {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
-  const gp = gps.find(g => g && g.connected);
+  const gp = gps[0];
   if (!gp) return { gx: 0, gy: 0 };
-
-  let gx = Math.abs(gp.axes[0] || 0) > 0.2 ? gp.axes[0] : 0;
-  let gy = Math.abs(gp.axes[1] || 0) > 0.2 ? gp.axes[1] : 0;
-
-  if (gp.buttons[12]?.pressed) gy = -1;
-  if (gp.buttons[13]?.pressed) gy = 1;
-  if (gp.buttons[14]?.pressed) gx = -1;
-  if (gp.buttons[15]?.pressed) gx = 1;
-
-  const justPressed = (idx) => Boolean(gp.buttons[idx]?.pressed && !gpPrev.buttons[idx]);
-
-  if (!document.getElementById('dialogue-box').classList.contains('hidden')) {
-    if (justPressed(0) || justPressed(9)) advanceDialogue();
-  } else if (!document.getElementById('modal-battle').classList.contains('hidden')) {
-    if (justPressed(0)) useBattleSkill(0);
-    else if (justPressed(2)) useBattleSkill(1);
-    else if (justPressed(3)) useBattleSkill(2);
-    else if (justPressed(1)) fleeBattle();
-  } else if (!document.getElementById('modal-study').classList.contains('hidden')) {
-    const opts = document.querySelectorAll('#quiz-options .quiz-opt');
-    if (justPressed(0) && opts[0]) opts[0].click();
-    if (justPressed(1) && opts[1]) opts[1].click();
-    if (justPressed(2) && opts[2]) opts[2].click();
-    if (justPressed(3) && opts[3]) opts[3].click();
-  } else if (state.started) {
-    if (justPressed(0)) triggerShutter();
-    if (justPressed(1)) openStudyModal();
-    if (justPressed(2)) openDexModal();
-    if (justPressed(3)) openMissionModal();
-    if (justPressed(9)) saveCurrentSlot(true);
-  }
-
-  gpPrev.buttons = gp.buttons.map(b => Boolean(b && b.pressed));
+  const gx = Math.abs(gp.axes[0]) > 0.2 ? gp.axes[0] : 0;
+  const gy = Math.abs(gp.axes[1]) > 0.2 ? gp.axes[1] : 0;
   return { gx, gy };
 }
 
 // --- Main Loop ---
 function update() {
   if (!state.started) return;
-  const { gx, gy } = pollGamepad();
   const modalOpen = ['modal-battle', 'modal-study', 'modal-mission', 'modal-dex', 'modal-load']
     .some(id => !document.getElementById(id).classList.contains('hidden'));
   if (modalOpen) return;
@@ -1660,22 +1659,13 @@ function update() {
   if (keys['s'] || keys['arrowdown']) my += 1;
   if (keys['a'] || keys['arrowleft']) mx -= 1;
   if (keys['d'] || keys['arrowright']) mx += 1;
+  const { gx, gy } = pollGamepad();
   if (gx || gy) { mx = gx; my = gy; }
 
   const mag = Math.hypot(mx, my);
   if (mag > 0.05) {
-    const stepDist = state.player.speed;
-    state.player.x = Math.max(30, Math.min(canvas.width - 30, state.player.x + (mx / Math.max(1, mag)) * stepDist));
-    state.player.y = Math.max(90, Math.min(canvas.height - 90, state.player.y + (my / Math.max(1, mag)) * stepDist));
-
-    state.moveSteps += stepDist;
-    if (state.moveSteps >= state.nextQuizSteps && document.getElementById('dialogue-box').classList.contains('hidden')) {
-      state.moveSteps = 0;
-      const diffs = ['easy', 'mid', 'hard'];
-      state.quizDifficulty = diffs[Math.min(2, Math.floor((state.chapter - 1) / 2))];
-      showToast('💡 탐험 중 깜짝 레벨업 퀴즈 등장! 정답으로 경험치를 획득하세요!');
-      openStudyModal();
-    }
+    state.player.x = Math.max(30, Math.min(canvas.width - 30, state.player.x + (mx / Math.max(1, mag)) * state.player.speed));
+    state.player.y = Math.max(90, Math.min(canvas.height - 90, state.player.y + (my / Math.max(1, mag)) * state.player.speed));
   }
 
   for (const w of state.wildMons) {
@@ -1721,35 +1711,7 @@ function draw() {
   const t = TRAINERS.find(x => x.id === state.trainerId);
   const partner = POKEDEX.find(x => x.id === state.partnerId) || POKEDEX[0];
 
-  // 108px Camera Aim Frame
-  if (state.cameraMode) {
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 6]);
-    ctx.strokeRect(state.player.x - 108, state.player.y - 108, 216, 216);
-    ctx.setLineDash([]);
-  }
-
-  const activePartners = getActivePartners();
-  const partnerOffsets = [
-    { dx: -34, dy: 12, sc: 0.92, tag: '👑' },
-    { dx: 34,  dy: 12, sc: 0.86, tag: '🤝' },
-    { dx: 0,   dy: 32, sc: 0.84, tag: '🤝' }
-  ];
-  activePartners.forEach((pm, i) => {
-    const off = partnerOffsets[i] || partnerOffsets[0];
-    const px = state.player.x + off.dx;
-    const py = state.player.y + off.dy;
-    drawPokemonSprite(ctx, px, py, pm.id, off.sc, now);
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillStyle = i === 0 ? '#fde047' : '#bae6fd';
-    ctx.strokeStyle = 'rgba(15,23,42,0.85)';
-    ctx.lineWidth = 2.5;
-    const pSub = `${off.tag} ${pm.name}`;
-    ctx.strokeText(pSub, px, py + 24);
-    ctx.fillText(pSub, px, py + 24);
-  });
-
+  drawPokemonSprite(ctx, state.player.x - 34, state.player.y + 12, partner.id, 0.92, now);
   drawTrainerSprite(ctx, state.player.x, state.player.y, t.id, 1.08, now);
 
   ctx.font = 'bold 12px sans-serif';
