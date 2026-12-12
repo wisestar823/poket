@@ -750,7 +750,7 @@
   'use strict';
 
   /* =========================================================
-     1. 오디오 엔진 (실제 MP3 BGM + Web Audio SFX 합성기)
+     1. 오디오 엔진 (GitHub 루트 MP3 BGM 연동 + Web Audio SFX)
   ========================================================= */
   const SOUND_KEY = 'pikachu_dadada_sound_v2';
   const soundPrefs = Object.assign({
@@ -764,7 +764,6 @@
     localStorage.setItem(SOUND_KEY, JSON.stringify(soundPrefs));
   }
 
-  // 같은 폴더에 위치한 3개의 MP3 파일 매핑 (GitHub Pages 루트 상대경로 호환)
   const bgmTracks = {
     field: new Audio('./bgm-field.mp3'),
     battle1: new Audio('./bgm-battle1.mp3'),
@@ -775,15 +774,42 @@
     battle1: '⚔️ 야생 배틀 BGM (bgm-battle1.mp3)',
     battle2: '🚀 로켓단 결투 BGM (bgm-battle2.mp3)'
   };
-  Object.values(bgmTracks).forEach(a => {
+  const bgmLoadErrors = {
+    field: false,
+    battle1: false,
+    battle2: false
+  };
+
+  Object.entries(bgmTracks).forEach(([k, a]) => {
     a.loop = true;
     a.preload = 'auto';
     a.setAttribute('playsinline', '');
+    a.addEventListener('canplaythrough', () => {
+      bgmLoadErrors[k] = false;
+    });
+    a.addEventListener('error', () => {
+      bgmLoadErrors[k] = true;
+      updateBgmStatusLabel(currentBgmKey || 'field');
+    });
   });
 
-  let currentBgmKey = null;
+  let currentBgmKey = 'field';
   let audioUnlocked = false;
   let audioCtx = null;
+
+  function updateBgmStatusLabel(targetKey) {
+    const statusEl = document.getElementById('current-bgm-label');
+    if (!statusEl) return;
+    if (!soundPrefs.bgmOn) {
+      statusEl.textContent = '🔇 BGM 꺼짐';
+      return;
+    }
+    if (bgmLoadErrors[targetKey]) {
+      statusEl.textContent = `⚠️ ${bgmLabels[targetKey]} 파일 확인 필요`;
+      return;
+    }
+    statusEl.textContent = bgmLabels[targetKey];
+  }
 
   function ensureAudioCtx() {
     if (!audioCtx) {
@@ -796,11 +822,15 @@
   }
 
   function unlockAudioOnce() {
-    if (audioUnlocked) return;
-    audioUnlocked = true;
     ensureAudioCtx();
+    if (!audioUnlocked) {
+      audioUnlocked = true;
+    }
     if (soundPrefs.bgmOn) {
-      playBgmForState(state.mode || 'title');
+      const activeAudio = bgmTracks[currentBgmKey || 'field'];
+      if (activeAudio && activeAudio.paused) {
+        playBgmForState(state.mode || 'title');
+      }
     }
   }
   ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(evt => {
@@ -808,18 +838,12 @@
   });
 
   function playBgmForState(stateName, forceRestart = false) {
-    // 상태별 트랙 매핑:
-    // - title / world / encounter / quiz -> bgm-field.mp3 (경쾌한 모험 필드 BGM)
-    // - battle -> bgm-battle1.mp3 (긴장감 있는 야생 포켓몬 배틀 BGM)
-    // - rocket -> bgm-battle2.mp3 (웅장하고 박진감 넘치는 로켓단 결투 BGM)
     let targetKey = 'field';
     if (stateName === 'battle') targetKey = 'battle1';
     else if (stateName === 'rocket') targetKey = 'battle2';
 
-    const statusEl = document.getElementById('current-bgm-label');
-    if (statusEl) {
-      statusEl.textContent = soundPrefs.bgmOn ? bgmLabels[targetKey] : '🔇 BGM 꺼짐';
-    }
+    currentBgmKey = targetKey;
+    updateBgmStatusLabel(targetKey);
 
     Object.entries(bgmTracks).forEach(([k, audio]) => {
       audio.volume = soundPrefs.bgmVol;
@@ -831,7 +855,6 @@
       }
     });
 
-    currentBgmKey = targetKey;
     if (soundPrefs.bgmOn) {
       const targetAudio = bgmTracks[targetKey];
       targetAudio.volume = soundPrefs.bgmVol;
@@ -976,15 +999,15 @@
   ========================================================= */
   const SAVE_KEY = 'pikachu_dadada_save_v2';
   const state = {
-    mode: 'title', // title | world | encounter | battle | rocket | quiz
+    mode: 'title',
     trainerId: 'jiwoo',
     level: 1,
     exp: 0,
     chapter: 1,
     stage: 1,
     player: { x: 110, y: 0, vx: 0, vy: 0, facing: 1, walkFrame: 0 },
-    captured: [], // { uid, id, stage: 0|1|2, hp, maxHp }
-    partners: [null, null], // uid 2개
+    captured: [],
+    partners: [null, null],
     items: { potion: 3, stone: 1, mega: 1 },
     wildSpawns: [],
     encounterCtx: null,
@@ -993,7 +1016,7 @@
   };
 
   /* =========================================================
-     4. 통통 치비(SD) + 원작 싱크로 캐릭터/포켓몬 벡터 드로잉
+     4. 원본 싱크로 및 세부 묘사 벡터 드로잉 엔진
   ========================================================= */
   function drawTrainerSprite(ctx, trainerId, x, y, scale = 1, frame = 0, facing = 1) {
     const t = TRAINERS.find(tr => tr.id === trainerId) || TRAINERS[0];
@@ -1001,81 +1024,185 @@
     ctx.translate(x, y);
     ctx.scale(scale * facing, scale);
     const bob = Math.sin(frame * 0.25) * 2.5;
+    const step = Math.sin(frame * 0.25) * 4;
 
-    // 그림자
+    // 바닥 그림자
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(0, 34, 18, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 35, 19, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 백팩
-    ctx.fillStyle = trainerId === 'jiwoo' ? '#16a34a' : '#f43f5e';
+    // 백팩 & 스트랩 디테일
+    ctx.fillStyle = trainerId === 'jiwoo' ? '#15803d' : (trainerId === 'serena' ? '#e11d48' : '#0f766e');
     ctx.beginPath();
-    ctx.roundRect(-17, -4 + bob, 12, 22, 6);
+    ctx.roundRect(-18, -5 + bob, 12, 22, 6);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-12, -2 + bob);
+    ctx.lineTo(-12, 14 + bob);
+    ctx.stroke();
 
-    // 통통한 몸통 & 상의
+    // 뒷팔
+    ctx.strokeStyle = t.shirt;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-8, 1 + bob);
+    ctx.lineTo(-14 - step * 0.35, 13 + bob);
+    ctx.stroke();
+
+    // 상의 베이스
     ctx.fillStyle = t.shirt;
     ctx.beginPath();
-    ctx.roundRect(-14, -4 + bob, 28, 24, 10);
+    ctx.roundRect(-14, -4 + bob, 28, 23, 10);
     ctx.fill();
 
-    // 지우 흰색 칼라 & 금단추 디테일
+    // 트레이너별 의상 세부 묘사
     if (trainerId === 'jiwoo') {
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(-10, -4 + bob); ctx.lineTo(0, 4 + bob); ctx.lineTo(10, -4 + bob);
+      ctx.moveTo(-9, -4 + bob); ctx.lineTo(0, 4 + bob); ctx.lineTo(9, -4 + bob);
       ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 4 + bob); ctx.lineTo(0, 18 + bob);
+      ctx.stroke();
       ctx.fillStyle = '#facc15';
-      ctx.beginPath(); ctx.arc(2, 9 + bob, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3, 9 + bob, 2.1, 0, Math.PI * 2); ctx.fill();
+    } else if (trainerId === 'serena') {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 1 + bob, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fbcfe8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-12, -2 + bob, 24, 19, 8);
+      ctx.stroke();
+    } else if (trainerId === 'irsiner') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-13, -3 + bob, 26, 4);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(-1.5, 2 + bob, 3, 15);
+    } else if (trainerId === 'apollo') {
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(-13, 13 + bob, 26, 3.5);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-10, 4 + bob, 8, 7);
+      ctx.strokeRect(2, 4 + bob, 8, 7);
     }
 
-    // 다리 & 운동화
-    const step = Math.sin(frame * 0.25) * 4;
-    ctx.fillStyle = '#1e3a8a';
-    ctx.fillRect(-10, 18 + bob, 8, 11 + step * 0.4);
-    ctx.fillRect(2, 18 + bob, 8, 11 - step * 0.4);
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath(); ctx.roundRect(-12, 27 + bob + step * 0.4, 11, 7, 3); ctx.fill();
-    ctx.beginPath(); ctx.roundRect(1, 27 + bob - step * 0.4, 11, 7, 3); ctx.fill();
+    // 앞팔 & 손
+    ctx.strokeStyle = t.shirt;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(9, 1 + bob);
+    ctx.lineTo(14 + step * 0.35, 13 + bob);
+    ctx.stroke();
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(14 + step * 0.35, 14 + bob, 3.4, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 통통하고 귀여운 큰 얼굴
+    // 다리 & 운동화
+    ctx.fillStyle = trainerId === 'serena' ? '#be185d' : '#1e3a8a';
+    ctx.fillRect(-10, 17 + bob, 8, 12 + step * 0.45);
+    ctx.fillRect(2, 17 + bob, 8, 12 - step * 0.45);
+
+    ctx.fillStyle = trainerId === 'jiwoo' ? '#ef4444' : '#f8fafc';
+    ctx.beginPath(); ctx.roundRect(-12, 27 + bob + step * 0.45, 11.5, 7, 3.2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(1, 27 + bob - step * 0.45, 11.5, 7, 3.2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-10, 29 + bob + step * 0.45, 7, 2);
+    ctx.fillRect(3, 29 + bob - step * 0.45, 7, 2);
+
+    // 얼굴 윤곽 & 턱선 음영
     ctx.fillStyle = '#fed7aa';
     ctx.beginPath();
     ctx.arc(0, -18 + bob, 17, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(180, 83, 9, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -18 + bob, 16.5, 0.2, Math.PI - 0.2);
+    ctx.stroke();
 
-    // 머리카락
+    // 뒷머리 / 세레나 사이드 헤어 흐름
+    ctx.fillStyle = t.hair;
+    if (trainerId === 'serena') {
+      ctx.beginPath();
+      ctx.ellipse(-13, -10 + bob, 5.5, 13, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 앞머리 디테일
     ctx.fillStyle = t.hair;
     ctx.beginPath();
-    ctx.arc(0, -21 + bob, 17.5, Math.PI, Math.PI * 2);
+    ctx.arc(0, -21 + bob, 17.5, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-12, -22 + bob);
+    ctx.lineTo(-6, -15 + bob);
+    ctx.lineTo(-2, -22 + bob);
+    ctx.lineTo(4, -16 + bob);
+    ctx.lineTo(10, -22 + bob);
     ctx.fill();
 
-    // 모자
+    // 모자 & 캐릭터별 엠블럼/장식
     ctx.fillStyle = t.cap;
     ctx.beginPath();
     ctx.arc(0, -23 + bob, 17.5, Math.PI, Math.PI * 2);
     ctx.fill();
-    // 모자 챙 & L 엠블럼
-    ctx.fillRect(-2, -25 + bob, 22, 5);
+    ctx.fillRect(-1, -25 + bob, 23, 5);
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-16, -24 + bob);
+    ctx.lineTo(16, -24 + bob);
+    ctx.stroke();
+
     if (trainerId === 'jiwoo') {
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(2, -33 + bob, 10, 8);
+      ctx.beginPath(); ctx.roundRect(2, -34 + bob, 11, 9, 2); ctx.fill();
       ctx.strokeStyle = '#16a34a';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(5, -31 + bob); ctx.lineTo(5, -27 + bob); ctx.lineTo(10, -27 + bob);
+      ctx.moveTo(5.5, -32 + bob); ctx.lineTo(5.5, -27.5 + bob); ctx.lineTo(10.5, -27.5 + bob);
+      ctx.stroke();
+    } else if (trainerId === 'serena') {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(6, -30 + bob, 3.5, 0, Math.PI * 2); ctx.fill();
+    } else if (trainerId === 'irsiner') {
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(3, -31 + bob, 11, 4);
+    } else if (trainerId === 'apollo') {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(7, -30 + bob, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
-    // 초롱초롱한 눈 + 볼터치
+    // 눈망울 + 하이라이트 + 볼터치 + 미소
     ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.ellipse(7, -17 + bob, 2.8, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7.5, -17 + bob, 3.1, 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(8, -18.5 + bob, 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(8.7, -18.7 + bob, 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(6.5, -15.5 + bob, 0.7, 0, Math.PI * 2); ctx.fill();
 
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
-    ctx.beginPath(); ctx.ellipse(11, -13 + bob, 3.2, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.48)';
+    ctx.beginPath(); ctx.ellipse(11.5, -13 + bob, 3.4, 2.1, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(8, -11.5 + bob, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
 
     ctx.restore();
   }
@@ -1087,89 +1214,158 @@
     const evoBoost = stage === 2 ? 1.16 : (stage === 1 ? 1.08 : 1.0);
     ctx.scale(scale * evoBoost, scale * evoBoost);
 
-    // 메가진화 오라
+    // 진화/메가진화 광채 오라
     if (stage === 2) {
-      const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 42);
-      grad.addColorStop(0, 'rgba(236, 72, 153, 0.55)');
+      const grad = ctx.createRadialGradient(0, -4, 6, 0, -4, 46);
+      grad.addColorStop(0, 'rgba(244, 114, 182, 0.62)');
+      grad.addColorStop(0.6, 'rgba(56, 189, 248, 0.25)');
       grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -4, 46, 0, Math.PI * 2); ctx.fill();
+    } else if (stage === 1) {
+      const evoGrad = ctx.createRadialGradient(0, -4, 4, 0, -4, 38);
+      evoGrad.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+      evoGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = evoGrad;
+      ctx.beginPath(); ctx.arc(0, -4, 38, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 그림자
-    ctx.fillStyle = 'rgba(0,0,0,0.24)';
-    ctx.beginPath(); ctx.ellipse(0, 30, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+    // 바닥 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(0, 31, 21, 6.5, 0, 0, Math.PI * 2); ctx.fill();
 
-    // 꼬리 불꽃/번개 디테일
+    // 종별 꼬리/등껍질/돌기 디테일
     if (pokeId === 'pikachu') {
-      ctx.fillStyle = '#facc15';
+      ctx.fillStyle = stage >= 1 ? '#eab308' : '#facc15';
+      ctx.strokeStyle = '#854d0e';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(-14, 14); ctx.lineTo(-28, 2); ctx.lineTo(-20, 0); ctx.lineTo(-32, -12); ctx.lineTo(-16, -2);
-      ctx.closePath(); ctx.fill();
+      ctx.moveTo(-14, 14);
+      ctx.lineTo(-27, 4);
+      ctx.lineTo(-19, 1);
+      ctx.lineTo(-32, -12);
+      ctx.lineTo(-22, -15);
+      ctx.lineTo(-13, 4);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
     } else if (pokeId === 'charmander') {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(-14, 14); ctx.quadraticCurveTo(-27, 12, -24, 2); ctx.quadraticCurveTo(-18, 5, -13, 10);
+      ctx.fill();
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(-24, 12, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-24, -1, 8.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fde047';
-      ctx.beginPath(); ctx.arc(-24, 13, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-24, 1, 4.8, 0, Math.PI * 2); ctx.fill();
+    } else if (pokeId === 'squirtle') {
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.arc(-5, 9, 16, Math.PI * 0.5, Math.PI * 1.55); ctx.fill();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(-5, 9, 11, Math.PI * 0.65, Math.PI * 1.4); ctx.stroke();
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(-20, 12, 7, 0.3 * Math.PI, 1.6 * Math.PI); ctx.stroke();
+    } else if (pokeId === 'mewtwo') {
+      // 보랏빛 꼬리 & 목 흉부 칼라
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-12, 16); ctx.quadraticCurveTo(-28, 22, -25, 4);
+      ctx.stroke();
     }
 
-    // 통통하고 귀여운 몸통
+    // 통통한 몸통
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.ellipse(0, 10, 19, 18, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 10, 19.5, 18.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 배 무늬
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath();
-    ctx.ellipse(2, 12, 11, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 배 무늬 & 종별 무늬
+    if (pokeId === 'pikachu') {
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-7, 6, 5, 2.5);
+      ctx.fillRect(2, 6, 5, 2.5);
+      ctx.fillRect(-7, 12, 5, 2.5);
+      ctx.fillRect(2, 12, 5, 2.5);
+    } else if (pokeId === 'eevee') {
+      // 목털 러프
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath(); ctx.ellipse(0, 1, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(1, 12, 11.5, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 둥근 머리
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.arc(0, -10, 18, 0, Math.PI * 2);
+    ctx.arc(0, -10, 18.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // 종별 특징 (귀/등껍질/씨앗/뿔)
+    // 종별 귀/씨앗/뿔/날개 장식
     if (pokeId === 'pikachu' || pokeId === 'eevee') {
       ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.ellipse(-10, -30, 4.5, 13, -0.25, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(10, -30, 4.5, 13, 0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-10.5, -30, 4.8, 13.5, -0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(10.5, -30, 4.8, 13.5, 0.28, 0, Math.PI * 2); ctx.fill();
       if (pokeId === 'pikachu') {
         ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(-12, -39, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(12, -39, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-12.5, -39.5, 4.4, 5, -0.28, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(12.5, -39.5, 4.4, 5, 0.28, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.ellipse(-12, -37, 4, 5, -0.28, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(12, -37, 4, 5, 0.28, 0, Math.PI * 2); ctx.fill();
       }
     } else if (pokeId === 'bulbasaur') {
-      ctx.fillStyle = '#16a34a';
-      ctx.beginPath(); ctx.arc(-6, -24, 11, 0, Math.PI * 2); ctx.fill();
-    } else if (stage >= 1) {
-      // 진화형 뿔/왕관 장식
+      ctx.fillStyle = stage >= 1 ? '#ec4899' : '#16a34a';
+      ctx.beginPath(); ctx.arc(-4, -24, 12, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-4, -24); ctx.lineTo(-10, -32); ctx.moveTo(-4, -24); ctx.lineTo(2, -32); ctx.stroke();
+    } else if (pokeId === 'lucario' || pokeId === 'mewtwo') {
+      // 뾰족 귀/뿔 장식
+      ctx.fillStyle = pokeId === 'lucario' ? '#1e3a8a' : '#cbd5e1';
+      ctx.beginPath(); ctx.moveTo(-9, -24); ctx.lineTo(-17, -40); ctx.lineTo(-2, -26); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(9, -24); ctx.lineTo(17, -40); ctx.lineTo(2, -26); ctx.fill();
+    } else if (pokeId === 'dragonite' || stage === 2) {
       ctx.fillStyle = p.accent;
-      ctx.beginPath(); ctx.moveTo(-10, -25); ctx.lineTo(-15, -38); ctx.lineTo(-3, -27); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(10, -25); ctx.lineTo(15, -38); ctx.lineTo(3, -27); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-12, -24); ctx.lineTo(-22, -38); ctx.lineTo(-4, -27); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(12, -24); ctx.lineTo(22, -38); ctx.lineTo(4, -27); ctx.fill();
+    } else if (stage === 1) {
+      ctx.fillStyle = p.accent;
+      ctx.beginPath(); ctx.moveTo(-10, -25); ctx.lineTo(-15, -36); ctx.lineTo(-3, -27); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(10, -25); ctx.lineTo(15, -36); ctx.lineTo(3, -27); ctx.fill();
     }
 
     // 큰 눈망울 + 하이라이트
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.arc(-7, -11, 3.4, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(7, -11, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pokeId === 'mewtwo' ? '#7e22ce' : '#0f172a';
+    ctx.beginPath(); ctx.arc(-7, -11, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(7, -11, 3.6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(-6, -12.3, 1.4, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(8, -12.3, 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-5.8, -12.5, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(8.2, -12.5, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-8.2, -9.8, 0.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(5.8, -9.8, 0.7, 0, Math.PI * 2); ctx.fill();
 
     // 볼터치 / 전기주머니
-    ctx.fillStyle = pokeId === 'pikachu' ? '#ef4444' : 'rgba(244, 63, 94, 0.5)';
-    ctx.beginPath(); ctx.arc(-12, -6, 3.6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(12, -6, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pokeId === 'pikachu' ? '#ef4444' : 'rgba(244, 63, 94, 0.52)';
+    ctx.beginPath(); ctx.arc(-12.5, -5.5, 3.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(12.5, -5.5, 3.8, 0, Math.PI * 2); ctx.fill();
+    if (pokeId === 'pikachu') {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-11.8, -6.5, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(13.2, -6.5, 1.1, 0, Math.PI * 2); ctx.fill();
+    }
 
     // 귀여운 입
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(-2, -6, 2.5, 0, Math.PI);
-    ctx.arc(2, -6, 2.5, 0, Math.PI);
+    ctx.arc(-2.2, -5.5, 2.5, 0, Math.PI);
+    ctx.arc(2.2, -5.5, 2.5, 0, Math.PI);
     ctx.stroke();
 
     ctx.restore();
@@ -1275,6 +1471,7 @@
     playSfx('click');
     state.mode = 'title';
     document.getElementById('intro-screen').classList.remove('hidden');
+    playBgmForState('title');
   });
 
   /* =========================================================
@@ -1398,7 +1595,6 @@
     playBgmForState(state.mode);
     playSfx('hit');
 
-    // 동행 1번 또는 2번 파트너가 있으면 첫 번째 생존 파트너 출전, 없으면 트레이너 응원
     const firstUid = state.partners.find(Boolean);
     const partnerInst = state.captured.find(c => c.uid === firstUid);
     const allyName = partnerInst ? getPokemonDisplayName(partnerInst) : `${TRAINERS.find(t=>t.id===state.trainerId).name} (트레이너)`;
@@ -1511,7 +1707,6 @@
     playSfx('win');
     document.getElementById('battle-modal').classList.add('hidden');
 
-    // 경험치 및 랜덤 드롭
     state.exp += b.isRocket ? 60 : 40;
     if (state.exp >= 100) {
       state.level += Math.floor(state.exp / 100);
@@ -1529,7 +1724,6 @@
         hp: b.enemyBase.hp,
         maxHp: b.enemyBase.hp
       });
-      // 빈 동행 슬롯이 있으면 자동 편성 지원
       if (!state.partners[0]) state.partners[0] = uid;
       else if (!state.partners[1]) state.partners[1] = uid;
       rewardMsg = `🎉 ${b.enemyBase.name} 포획 성공!`;
@@ -1563,7 +1757,6 @@
   function triggerNextAdventureGate() {
     if (state.mode !== 'world') return;
 
-    // 50% 확률로 로켓단 기습 결투, 50% 확률로 레벨업 문제 출제
     if (Math.random() < 0.45) {
       const boss = POKEDEX[Math.floor(Math.random() * POKEDEX.length)];
       showToast('🚀 로켓단이 다음 모험 길을 가로막았다!');
@@ -1691,7 +1884,6 @@
       slotWrap.appendChild(card);
     });
 
-    // 동행 슬롯에 배치 중인 포켓몬은 하단 포획 보관함 목록에서 제외
     const listWrap = document.getElementById('bag-pokemon-list');
     listWrap.innerHTML = '';
     const standbyList = state.captured.filter(c => !state.partners.includes(c.uid));
@@ -1717,14 +1909,12 @@
       });
     }
 
-    // 하단 아이템 보유 개수
     document.getElementById('bag-item-counts').innerHTML = `
       <div>🧪 회복물약<br><span style="color:#4ade80;font-size:15px;">${state.items.potion}개</span></div>
       <div>🔮 진화의돌<br><span style="color:#38bdf8;font-size:15px;">${state.items.stone}개</span></div>
       <div>💎 메가진화구슬<br><span style="color:#f472b6;font-size:15px;">${state.items.mega}개</span></div>
     `;
 
-    // 이벤트 연결
     slotWrap.querySelectorAll('[data-unequip]').forEach(btn => {
       btn.addEventListener('click', () => {
         const sIdx = Number(btn.getAttribute('data-unequip'));
@@ -1805,6 +1995,7 @@
     document.getElementById('toggle-sfx').textContent = soundPrefs.sfxOn ? 'ON' : 'OFF';
     document.getElementById('vol-bgm').value = soundPrefs.bgmVol;
     document.getElementById('vol-sfx').value = soundPrefs.sfxVol;
+    updateBgmStatusLabel(currentBgmKey || 'field');
   }
 
   function openSoundModal() {
@@ -1945,7 +2136,6 @@
     state.player.x = Math.max(36, Math.min(W - 36, state.player.x));
     state.player.y = Math.max(minY, Math.min(maxY, state.player.y));
 
-    // 야생 포켓몬 충돌 판정
     for (let i = 0; i < state.wildSpawns.length; i++) {
       const sp = state.wildSpawns[i];
       if (Math.hypot(state.player.x - sp.x, state.player.y - sp.y) < 42) {
@@ -1954,7 +2144,6 @@
       }
     }
 
-    // 오른쪽 끝 '다음 모험 ▶' 관문 도달 판정
     if (state.player.x >= W - 56) {
       triggerNextAdventureGate();
     }
@@ -1965,7 +2154,6 @@
     const H = Math.max(window.innerHeight, 480);
     tick++;
 
-    // 하늘 그라데이션 (장(Chapter)에 따라 색감 변화)
     const sky = ctx.createLinearGradient(0, 0, 0, H * 0.58);
     if (state.chapter % 2 === 1) {
       sky.addColorStop(0, '#38bdf8');
@@ -1977,7 +2165,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // 흘러가는 구름
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
     for (let i = 0; i < 4; i++) {
       const cx = ((i * 260 + tick * 0.35) % (W + 160)) - 80;
@@ -1989,7 +2176,6 @@
       ctx.fill();
     }
 
-    // 원경 언덕
     ctx.fillStyle = '#4ade80';
     ctx.beginPath();
     ctx.moveTo(0, H * 0.56);
@@ -1997,18 +2183,15 @@
     ctx.quadraticCurveTo(W * 0.85, H * 0.47, W, H * 0.56);
     ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
 
-    // 모험 초원 바닥
     const grass = ctx.createLinearGradient(0, H * 0.55, 0, H);
     grass.addColorStop(0, '#22c55e');
     grass.addColorStop(1, '#15803d');
     ctx.fillStyle = grass;
     ctx.fillRect(0, H * 0.55, W, H * 0.45);
 
-    // 흙길
     ctx.fillStyle = '#eab308';
     ctx.fillRect(0, H * 0.63, W, H * 0.14);
 
-    // 오른쪽 끝 '다음 모험 ▶' 표지판 관문
     const gateX = W - 76;
     const gateY = H * 0.64;
     ctx.fillStyle = '#78350f';
@@ -2024,13 +2207,11 @@
     ctx.textAlign = 'center';
     ctx.fillText('다음 모험 ▶', gateX + 26, gateY - 16);
 
-    // 야생 포켓몬 렌더링
     state.wildSpawns.forEach(sp => {
       const bob = Math.sin(tick * 0.08 + sp.bobOffset) * 4;
       drawPokemonSprite(ctx, sp.id, 0, sp.x, sp.y + bob, 0.95);
     });
 
-    // 동행 파트너 1번(왼쪽) & 2번(오른쪽)
     const p1 = state.captured.find(c => c.uid === state.partners[0]);
     const p2 = state.captured.find(c => c.uid === state.partners[1]);
     if (p1) {
@@ -2040,7 +2221,6 @@
       drawPokemonSprite(ctx, p2.id, p2.stage, state.player.x + 42, state.player.y + 6, 0.85);
     }
 
-    // 트레이너
     drawTrainerSprite(ctx, state.trainerId, state.player.x, state.player.y, 1.05, state.player.walkFrame, state.player.facing);
   }
 
@@ -2056,6 +2236,7 @@
 
   buildIntroScreen();
   updateHud();
+  syncSoundUi();
   requestAnimationFrame(gameLoop);
 })();
 </script>
