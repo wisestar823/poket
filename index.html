@@ -731,14 +731,9 @@
         <span>효과음 음량</span>
         <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.7" />
       </div>
-      <div style="margin-top:12px;padding:10px;border-radius:12px;background:#0f172a;border:1px solid rgba(255,255,255,0.12);">
-        <div style="font-size:12px;color:#fde047;font-weight:800;margin-bottom:8px;" id="current-bgm-label">🎵 모험 필드 BGM (bgm-field.mp3)</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-          <button type="button" class="btn-act btn-blue" style="padding:7px 4px;font-size:11px;" id="test-bgm-field">▶ 필드곡</button>
-          <button type="button" class="btn-act btn-red" style="padding:7px 4px;font-size:11px;" id="test-bgm-battle1">▶ 배틀곡</button>
-          <button type="button" class="btn-act btn-amber" style="padding:7px 4px;font-size:11px;" id="test-bgm-battle2">▶ 로켓단곡</button>
-        </div>
-      </div>
+      <p style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.5;">
+        ※ 첨부하신 3곡의 배경음악(<code>bgm-field.mp3</code>, <code>bgm-battle1.mp3</code>, <code>bgm-battle2.mp3</code>)이 필드·전투·로켓단 상황에 맞춰 자동 재생됩니다.
+      </p>
     </div>
   </div>
 
@@ -764,25 +759,18 @@
     localStorage.setItem(SOUND_KEY, JSON.stringify(soundPrefs));
   }
 
-  // 같은 폴더에 위치한 3개의 MP3 파일 매핑 (GitHub Pages 루트 상대경로 호환)
+  // 같은 폴더에 위치한 3개의 MP3 파일 매핑
   const bgmTracks = {
-    field: new Audio('./bgm-field.mp3'),
-    battle1: new Audio('./bgm-battle1.mp3'),
-    battle2: new Audio('./bgm-battle2.mp3')
-  };
-  const bgmLabels = {
-    field: '🎵 모험 필드 BGM (bgm-field.mp3)',
-    battle1: '⚔️ 야생 배틀 BGM (bgm-battle1.mp3)',
-    battle2: '🚀 로켓단 결투 BGM (bgm-battle2.mp3)'
+    field: new Audio('bgm-field.mp3'),
+    battle1: new Audio('bgm-battle1.mp3'),
+    battle2: new Audio('bgm-battle2.mp3')
   };
   Object.values(bgmTracks).forEach(a => {
     a.loop = true;
     a.preload = 'auto';
-    a.setAttribute('playsinline', '');
   });
 
   let currentBgmKey = null;
-  let audioUnlocked = false;
   let audioCtx = null;
 
   function ensureAudioCtx() {
@@ -795,19 +783,7 @@
     }
   }
 
-  function unlockAudioOnce() {
-    if (audioUnlocked) return;
-    audioUnlocked = true;
-    ensureAudioCtx();
-    if (soundPrefs.bgmOn) {
-      playBgmForState(state.mode || 'title');
-    }
-  }
-  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(evt => {
-    window.addEventListener(evt, unlockAudioOnce, { passive: true });
-  });
-
-  function playBgmForState(stateName, forceRestart = false) {
+  function playBgmForState(stateName) {
     // 상태별 트랙 매핑:
     // - title / world / encounter / quiz -> bgm-field.mp3 (경쾌한 모험 필드 BGM)
     // - battle -> bgm-battle1.mp3 (긴장감 있는 야생 포켓몬 배틀 BGM)
@@ -816,18 +792,10 @@
     if (stateName === 'battle') targetKey = 'battle1';
     else if (stateName === 'rocket') targetKey = 'battle2';
 
-    const statusEl = document.getElementById('current-bgm-label');
-    if (statusEl) {
-      statusEl.textContent = soundPrefs.bgmOn ? bgmLabels[targetKey] : '🔇 BGM 꺼짐';
-    }
-
     Object.entries(bgmTracks).forEach(([k, audio]) => {
       audio.volume = soundPrefs.bgmVol;
       if (!soundPrefs.bgmOn || k !== targetKey) {
-        if (!audio.paused) {
-          audio.pause();
-          audio.currentTime = 0;
-        }
+        if (!audio.paused) audio.pause();
       }
     });
 
@@ -835,11 +803,7 @@
     if (soundPrefs.bgmOn) {
       const targetAudio = bgmTracks[targetKey];
       targetAudio.volume = soundPrefs.bgmVol;
-      if (forceRestart) targetAudio.currentTime = 0;
-      const p = targetAudio.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {});
-      }
+      targetAudio.play().catch(() => {});
     }
   }
 
@@ -1840,15 +1804,6 @@
   document.getElementById('vol-sfx').addEventListener('input', (e) => {
     soundPrefs.sfxVol = parseFloat(e.target.value);
     saveSoundPrefs();
-  });
-  document.getElementById('test-bgm-field').addEventListener('click', () => {
-    soundPrefs.bgmOn = true; saveSoundPrefs(); syncSoundUi(); playBgmForState('world', true);
-  });
-  document.getElementById('test-bgm-battle1').addEventListener('click', () => {
-    soundPrefs.bgmOn = true; saveSoundPrefs(); syncSoundUi(); playBgmForState('battle', true);
-  });
-  document.getElementById('test-bgm-battle2').addEventListener('click', () => {
-    soundPrefs.bgmOn = true; saveSoundPrefs(); syncSoundUi(); playBgmForState('rocket', true);
   });
 
   /* =========================================================
