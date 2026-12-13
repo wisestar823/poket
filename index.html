@@ -641,7 +641,8 @@
     @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
     .note-code { width: 100%; margin-top: 8px; border-radius: 10px; padding: 8px; font-size: 11px; user-select: text; -webkit-user-select: text; }
     #enc-reply-row { display: grid; grid-template-columns: 1fr 1fr; }
-    .speak-mark { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 9px; background: rgba(255,255,255,0.2); }
+    .quiz-opt-btn, #enc-reply-row .btn-act { position: relative; }
+    .speak-mark { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 2px 8px; border-radius: 9px; background: rgba(255,255,255,0.2); }
     .hidden { display: none !important; }
     .bag-box { max-width: 640px; }
     .bag-tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-bottom: 12px; }
@@ -1259,6 +1260,17 @@
     ['수수께끼: 깎으면 깎을수록 길어지는 것은 아니고, 점점 짧아지며 글을 쓰는 것은?', '연필', '지우개', '자', '가위', '연필은 깎을수록 짧아져요.'],
     ['수수께끼: 먹으면 먹을수록 많아지는 것은?', '나이', '밥', '물', '사탕', '한 살, 두 살 "나이를 먹는다"고 해요.'],
     ['수수께끼: 다리는 있는데 걷지 못하는 것은?', '책상', '강아지', '타조', '개미', '책상 다리는 걷지 않아요.'],
+    ['거미의 다리는 몇 개일까?', '8개', '6개', '4개', '10개', '거미는 다리가 8개라서 곤충과 달라요.'],
+    ['아침에 해가 뜨는 쪽은?', '동쪽', '서쪽', '남쪽', '북쪽', '해는 동쪽에서 떠서 서쪽으로 져요.'],
+    ['1년은 몇 개월일까?', '12개월', '10개월', '7개월', '24개월', '1월부터 12월까지 열두 달이에요.'],
+    ['물이 끓는 온도(1기압)는?', '100℃', '0℃', '50℃', '10℃', '1기압에서 물은 100℃에 끓어요.'],
+    ['수수께끼: 문은 문인데 닫을 수 없는 문은?', '소문', '대문', '창문', '방문', '소문은 입에서 입으로 퍼져서 닫을 수 없어요.'],
+    ['수수께끼: 때릴수록 잘 도는 것은?', '팽이', '북', '공', '못', '팽이는 채로 치면 더 잘 돌아요.'],
+    ['수수께끼: 물을 먹으면 죽고 바람을 마시면 살아나는 것은?', '불', '물고기', '나무', '풍선', '불은 물에 꺼지고 바람에 잘 타요.'],
+    ['수수께끼: 아침엔 네 발, 낮엔 두 발, 저녁엔 세 발인 것은?', '사람', '강아지', '의자', '거북', '아기 때 기고, 자라서 걷고, 나이 들면 지팡이를 짚어요.'],
+    ['"원숭이도 ○○에서 떨어진다" 빈칸은?', '나무', '지붕', '바위', '그네', '잘하는 사람도 실수할 수 있다는 뜻이에요.'],
+    ['"낮말은 새가 듣고 밤말은 ○가 듣는다" 빈칸은?', '쥐', '개', '소', '닭', '언제나 말조심하라는 뜻이에요.'],
+    ['"천 리 길도 ○ 걸음부터" 빈칸은?', '한', '두', '열', '백', '큰일도 작은 시작부터예요.'],
     ['"소 잃고 ○○○ 고친다" 빈칸은?', '외양간', '지붕', '우물', '마당', '일이 잘못된 뒤에 손쓴다는 뜻입니다.']
   ];
 
@@ -1300,6 +1312,7 @@
     return { cat: '수학 퀴즈', word: '', q, answer: String(ans), wrong: [...wrong].map(String), why };
   }
 
+  let quizTurn = 0;
   function makeQuiz() {
     const tier = Math.min(2, Math.floor((state.chapter - 1) / 2));
     const fresh = (pool, keyOf) => {
@@ -1313,9 +1326,11 @@
       state.quizUsed.push(keyOf(item));
       return item;
     };
-    const r = Math.random();
+    // 과학·생활 → 수학 → 수수께끼·속담 → 영단어 순서로 번갈아 출제
+    const turn = quizTurn++ % 4;
+    const isWordplay = (x) => /수수께끼|빈칸|백지장/.test(x[0]);
     let q;
-    if (r < 0.45) {
+    if (turn === 3) {
       const [word, mean, pic] = fresh(WORDS[tier], w => 'w:' + w[0]);
       const others = shuffle(WORDS.flat().filter(w => w[0] !== word)).slice(0, 3);
       if (Math.random() < 0.5) {
@@ -1325,11 +1340,11 @@
       }
       q.say = word;
       q.why = `${pic} ${word} = ${mean}`;
-    } else if (r < 0.65) {
+    } else if (turn === 1) {
       q = makeMathQuiz(tier);
     } else {
-      const k = fresh(KNOWLEDGE, x => 'k:' + x[0]);
-      q = { cat: '과학 · 상식 · 우리말', word: '', q: k[0], answer: k[1], wrong: k.slice(2, 5), why: k[5] };
+      const k = fresh(KNOWLEDGE.filter(x => isWordplay(x) === (turn === 2)), x => 'k:' + x[0]);
+      q = { cat: turn === 2 ? '수수께끼 · 속담' : '과학 · 생활 상식', word: '', q: k[0], answer: k[1], wrong: k.slice(2, 5), why: k[5] };
     }
     q.opts = shuffle([q.answer, ...q.wrong]);
     q.ans = q.opts.indexOf(q.answer);
@@ -1979,7 +1994,8 @@
     const e0 = state.encounterCtx;
     e0.lines.splice(2, 0, ['재미있는 이야기', FUN_TALK[rand(0, FUN_TALK.length - 1)]]);
     e0.lines.push(['오늘의 영단어', `${pic} ${word} (${mean})\n단어를 눌러서 따라 말해 봐!`, word]);
-    e0.lines.push(['퀴즈', e0.quiz.q, e0.quiz.word]);
+    e0.lines.push([e0.quiz.cat, e0.quiz.q, e0.quiz.word]);
+    e0.quizStep = e0.lines.length - 1;
     $('enc-title').textContent = `야생 ${base.name} (${base.type}) 등장!`;
     const c = $('enc-canvas').getContext('2d');
     c.clearRect(0, 0, 140, 140);
@@ -2000,7 +2016,7 @@
       box.appendChild(document.createElement('br'));
       box.appendChild(speakButton(word));
     }
-    const atQuestion = tag === '퀴즈' && !e.answered;
+    const atQuestion = e.step === e.quizStep && !e.answered;
     toggle('enc-next-row', !atQuestion && !e.answered);
     toggle('enc-reply-row', atQuestion);
     toggle('enc-choice-row', e.answered);
